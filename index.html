@@ -3,209 +3,438 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex">
-<title>团队复议链接 · 网络测试</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>客服质检团队复议</title>
 <style>
-:root{color-scheme:light}
-*{box-sizing:border-box}
-body{margin:0;background:#f3f6f9;color:#20384b;font:14px/1.7 "Microsoft YaHei","PingFang SC",system-ui,sans-serif}
-main{max-width:760px;margin:0 auto;padding:28px 18px 60px}
-.eyebrow{margin:0;color:#55738b;font-size:11px;font-weight:800;letter-spacing:.17em}
-h1{margin:4px 0 6px;color:#102a43;font-size:24px}
-.lead{margin:0 0 18px;color:#4f6b80;font-size:13px}
-.panel{background:#fff;border:1px solid #d9e3eb;border-radius:13px;box-shadow:0 8px 24px rgba(24,52,75,.06);padding:16px 18px;margin-bottom:14px}
-.who{display:flex;gap:28px;flex-wrap:wrap}
-.f{display:block;margin:0 0 6px;color:#587186;font-size:12px;font-weight:800}
-.seg{display:flex;gap:6px}
-.seg button{min-height:34px;border:1px solid #cbd8e2;border-radius:7px;background:#fff;padding:4px 18px;color:#294d68;font:inherit;font-size:13px;cursor:pointer}
-.seg button.on{border-color:#176fc1;background:#176fc1;color:#fff;font-weight:700}
-input[type=text]{width:220px;height:36px;border:1px solid #cbd8e2;border-radius:8px;padding:0 10px;font:inherit;font-size:13px}
-.row{display:grid;grid-template-columns:150px minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #edf1f5}
-.row:first-child{border-top:0}
-.row b{color:#1d374c;font-size:13px}
-.row .detail{color:#637d91;font-size:12px;overflow-wrap:anywhere}
-.status{display:inline-block;min-width:64px;text-align:center;border-radius:5px;padding:3px 8px;font-size:12px;font-weight:800;white-space:nowrap}
-.ok{background:#e9f8f2;color:#14745d}.slow{background:#fff7e8;color:#9c610e}.bad{background:#fff0f0;color:#b72e3a}.wait{background:#eef2f5;color:#60798d}
-.verdict{margin:0 0 10px;font-size:15px;font-weight:800;color:#1d374c}
-.verdict.good{color:#14745d}.verdict.warn{color:#9c610e}.verdict.fail{color:#b72e3a}
-.copy-box{padding:10px 12px;border:1px dashed #c7d5e0;border-radius:8px;background:#f8fafb;color:#294459;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
-.actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-.btn{min-height:36px;border:1px solid transparent;border-radius:8px;padding:8px 16px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+:root{color-scheme:light;--ink:#20384b;--line:#d9e3eb;--shadow:0 8px 24px rgba(24,52,75,.06)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#f3f6f9;color:var(--ink);font:13px/1.6 "Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+button,input,textarea{font:inherit}
+.eyebrow{margin:0;color:#55738b;font-size:10px;font-weight:800;letter-spacing:.17em}
+h1{margin:4px 0 0;color:#102a43;font-size:22px;letter-spacing:-.02em}
+h2{margin:4px 0 0;color:#1d374c;font-size:16px}
+.meta{color:#637d91;font-size:12px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:13px;box-shadow:var(--shadow);padding:16px 18px;margin-bottom:14px}
+.btn{min-height:34px;border:1px solid transparent;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer}
 .btn.primary{background:#176fc1;color:#fff}.btn.secondary{border-color:#c7d5e0;background:#fff;color:#294d68}
-.note{margin:8px 0 0;color:#7d93a4;font-size:12px}
-.warn-box{margin-bottom:14px;padding:12px 14px;border:1px solid #ead59a;border-radius:10px;background:#fff9e6;color:#6b4f12;font-size:13px}
-@media(max-width:560px){.row{grid-template-columns:1fr auto}.row .detail{grid-column:1/-1}}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.text-btn{border:0;background:transparent;color:#1769ad;font-size:12px;font-weight:700;cursor:pointer;padding:0}
+.status{display:inline-block;border-radius:5px;padding:2px 7px;font-size:11px;font-weight:800;white-space:nowrap}
+.status.abnormal{background:#fff0f0;color:#b72e3a}.status.normal{background:#e9f8f2;color:#14745d}
+.product-tag{display:inline-block;border-radius:5px;padding:2px 7px;font-size:11px;font-weight:800;background:#e7f2fd;color:#236aa7}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:12px 26px;background:rgba(255,255,255,.97);border-bottom:1px solid #dce5ec}
+.top>div:first-child{margin-right:auto}
+.deadline{display:grid;justify-items:end;padding-left:18px;border-left:1px solid #e4e9ed}
+.deadline small{color:#6d8497;font-size:11px}.deadline b{color:#1d374c;font-size:16px;line-height:1.3}.deadline span{color:#9c610e;font-size:12px;font-weight:700}
+.save{min-width:170px;text-align:right;color:#4f6b80;font-size:12px}
+.save.warn{color:#9c610e;font-weight:700}
+main{max-width:1240px;margin:0 auto;padding:18px 26px 60px}
+.banner{margin-bottom:14px;padding:13px 16px;border-radius:10px;font-size:13px;line-height:1.8}
+.banner.closed{border:1px solid #e6c5c9;background:#fff7f7;color:#7d2f39}
+.banner.warn{border:1px solid #ead59a;background:#fff9e6;color:#6b4f12}
+.guide{padding:12px 16px;border:1px solid #ead59a;border-radius:10px;background:#fff9e6;color:#6b4f12;font-size:12px;line-height:1.8;margin-bottom:14px}
+.who-grid{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.who-grid button{border:1px solid #cbd8e2;border-radius:7px;background:#fff;padding:6px 12px;color:#294d68;font-size:12px;cursor:pointer}
+.who-grid button:hover{border-color:#7daed0;background:#f2f8fd}
+.who-other{display:flex;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap}
+.who-other input{width:180px;height:34px;border:1px solid #cbd8e2;border-radius:8px;padding:0 10px;font-size:12px}
+.who-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13px}.who-bar b{color:#1d374c}
+.tabs{display:inline-flex;flex-wrap:wrap;padding:3px;border:1px solid #ccd9e2;border-radius:8px;background:#f3f7fa;margin-bottom:14px}
+.tabs button{min-width:92px;height:32px;border:0;border-radius:6px;background:transparent;color:#61798b;font-size:12px;font-weight:700;cursor:pointer;padding:0 12px}
+.tabs button.on{background:#fff;color:#176faf;box-shadow:0 1px 5px rgba(35,76,105,.16)}
+.card{padding:0;overflow:hidden;transition:box-shadow .3s,border-color .3s}
+.card.flash{border-color:#7daed0;box-shadow:0 0 0 3px #dceeff,var(--shadow)}
+.card-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid #edf1f5;background:#fbfcfd;font-size:12px;color:#4f6b80}
+.card-head>b{color:#1d374c;font-size:13px;margin-right:4px}
+.card-head .mine{margin-left:auto;color:#176faf;font-weight:700}
+.card-body{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(320px,1fr)}
+.info{padding:12px 16px;border-right:1px solid #edf1f5}
+.info dl{display:grid;grid-template-columns:72px minmax(0,1fr);gap:7px 12px;margin:0;font-size:12px}
+.info dt{color:#6d8497;font-weight:700}
+.info dd{margin:0;color:#294459;white-space:pre-wrap;overflow-wrap:anywhere}
+.clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.fill{padding:12px 16px;background:#fffdf6}
+.f-label{display:block;margin:0 0 5px;color:#6b5a2f;font-size:11px;font-weight:800}
+.f-row{margin-bottom:10px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:32px;border:1px solid #cbd8e2;border-radius:7px;background:#fff;padding:4px 12px;color:#294d68;font-size:12px;cursor:pointer}
+.seg button:hover:not(:disabled){border-color:#7daed0}
+.seg button.on{border-color:#176fc1;background:#176fc1;color:#fff;font-weight:700}
+.seg button:disabled{cursor:not-allowed;opacity:.6}
+.fill textarea{width:100%;min-height:76px;border:1px solid #cbd8e2;border-radius:8px;padding:8px 10px;color:#20384b;font-size:12px;line-height:1.7;resize:vertical;background:#fff}
+.fill textarea:disabled{background:#f4f6f8}
+.count{display:block;text-align:right;color:#8a9eae;font-size:11px}
+.row-state{margin-top:4px;font-size:12px;color:#7d93a4}
+.row-state.warn{color:#9c610e;font-weight:700}.row-state.peer{color:#176faf;font-weight:700}.row-state.err{color:#b72e3a;font-weight:700}
+.empty{padding:26px;text-align:center;color:#8799a6;font-size:12px}
+.center{max-width:560px;margin:80px auto;text-align:center}
+.center p{color:#4f6b80;font-size:13px;line-height:1.9}
+.foot{margin-top:18px;color:#8799a6;font-size:11px;text-align:center}
+@media(max-width:900px){.card-body{grid-template-columns:1fr}.info{border-right:0;border-bottom:1px solid #edf1f5}.top{padding:10px 14px}main{padding:14px}}
 </style>
 </head>
 <body>
-<main>
-  <p class="eyebrow">TEAM REVIEW · NETWORK CHECK</p>
-  <h1>团队复议链接 · 网络测试</h1>
-  <p class="lead">以后团队复议会改成发链接、在线填写。打开这个页面就是在测你这台电脑能不能用，大约 10 秒。测完选一下团队、填上名字，点“复制结果”发回给质检。这个页面不收集、不上传任何内容。</p>
-  <div class="warn-box" id="localWarn" hidden>这是在本机直接打开的文件，测不出团队那边的网络。请把它放到 GitHub Pages 上，用 github.io 的链接打开再测。</div>
-  <section class="panel">
-    <div class="who">
-      <div><span class="f">你的团队</span><div class="seg" id="team"><button type="button" data-t="FZ">FZ</button><button type="button" data-t="YT">YT</button><button type="button" data-t="CD">CD</button></div></div>
-      <div><label class="f" for="name">你的名字（选填）</label><input type="text" id="name" maxlength="20" placeholder="例如 张三"></div>
-    </div>
-  </section>
-  <section class="panel" id="checks"></section>
-  <section class="panel">
-    <p class="verdict" id="verdict">正在测试…</p>
-    <div class="copy-box" id="summary"></div>
-    <div class="actions"><button type="button" class="btn primary" id="copy">复制结果</button><button type="button" class="btn secondary" id="rerun">再测一次</button></div>
-    <p class="note" id="copied"></p>
-  </section>
-</main>
+<div id="app"><div class="center"><p>正在打开……</p></div></div>
 <script>
 (() => {
-  const $ = (id) => document.getElementById(id);
-  // 要测的东西：以后的填写页放在 GitHub Pages，票和填写内容走腾讯云存储（广州），浏览器里加密、本机暂存没交上去的改动
-  const COS_URL = "https://cos.ap-guangzhou.myqcloud.com/";
-  const ROWS = [
-    ["page", "打开这个页面"],
-    ["again", "再取一次页面"],
-    ["cos", "腾讯云存储（广州）"],
-    ["crypto", "浏览器加密"],
-    ["store", "本机暂存"],
-    ["browser", "浏览器"],
-  ];
-  const LABEL = { ok: "正常", slow: "偏慢", bad: "不通", wait: "测试中" };
-  const R = {};
-  let team = "", running = false;
+  "use strict";
+  // ===================== 设置 =====================
+  const CFG = Object.assign({ bucket: "qc-review-1447704904", region: "ap-guangzhou", syncMs: 20000, hiddenSyncMs: 60000, indexMs: 120000, retryMs: 10000 }, window.QCR_TEST_CONFIG || {});
+  const COS = CFG.cosBase || `https://${CFG.bucket}.cos.${CFG.region}.myqcloud.com`;
+  const TYPES = ["客服申诉", "事实更正", "规则反馈", "其他"];
+  const VERDICTS = ["维持异常", "撤销异常"];
+  const REASON_MAX = 2000;
 
-  const secs = (ms) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} 秒` : `${ms} 毫秒`);
-  const grade = (ms, okMs, slowMs) => (ms <= okMs ? "ok" : ms <= slowMs ? "slow" : "bad");
+  // ===================== 小工具 =====================
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const enc = (s) => encodeURIComponent(String(s)).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
   const pad = (n) => String(n).padStart(2, "0");
-  const stamp = () => { const d = new Date(); return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-
-  function draw() {
-    $("checks").innerHTML = ROWS.map(([k, name]) => {
-      const r = R[k] || { cls: "wait", detail: "" };
-      const text = r.text || LABEL[r.cls];
-      return `<div class="row"><b>${name}</b><span class="detail">${r.detail || ""}</span><span class="status ${r.cls}">${text}</span></div>`;
-    }).join("");
-    const keys = ["page", "again", "cos", "crypto", "store", "browser"];
-    const done = keys.every((k) => R[k] && R[k].cls !== "wait");
-    const nameOf = (k) => ROWS.find((x) => x[0] === k)[1];
-    const bad = keys.filter((k) => R[k] && R[k].cls === "bad").map(nameOf);
-    const slow = keys.filter((k) => R[k] && R[k].cls === "slow").map((k) => `${nameOf(k)}${R[k].text || "偏慢"}`);
-    const v = $("verdict");
-    if (!done) { v.textContent = "正在测试…"; v.className = "verdict"; }
-    else if (location.protocol === "file:") { v.textContent = "这是本机打开的文件，只测了腾讯云存储和加密；放到 GitHub Pages 上用 github.io 的链接打开再测。"; v.className = "verdict warn"; }
-    else if (bad.length) { v.textContent = `有问题：${bad.join("、")}不通。请点“复制结果”发给质检。`; v.className = "verdict fail"; }
-    else if (slow.length) { v.textContent = `能用，但${slow.join("、")}。请点“复制结果”发给质检。`; v.className = "verdict warn"; }
-    else { v.textContent = "全部正常，这台电脑可以用链接填写。请点“复制结果”发给质检。"; v.className = "verdict good"; }
-    const part = (k, name) => { const r = R[k]; return r ? `${name} ${r.text || LABEL[r.cls]}${r.short ? ` ${r.short}` : ""}` : ""; };
-    $("summary").textContent = [
-      "【复议链接网络测试】",
-      `${team || "未选团队"}｜${$("name").value.trim() || "未填名字"}｜`,
-      [part("page", "页面"), part("again", "再取"), part("cos", "腾讯云存储"), part("crypto", "加密"), part("store", "暂存")].filter(Boolean).join("｜"),
-      `｜${(R.browser && R.browser.detail) || "浏览器未知"}｜${stamp()}`,
-    ].join("");
+  const fmt = (ms) => { const d = new Date(Number(ms) + 8 * 3600e3); return `${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`; };
+  const hm = (ms) => fmt(ms).slice(6);
+  const te = new TextEncoder(), td = new TextDecoder();
+  const b64uBytes = (s) => { const b = atob(String(s).replace(/-/g, "+").replace(/_/g, "/") + "===".slice((String(s).length + 3) % 4)); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i += 1) u[i] = b.charCodeAt(i); return u; };
+  const splitAgents = (s) => String(s || "").split(/[、,，;；\n]+/).map((x) => x.replace(/（[^）]*）|\([^)]*\)/g, "").trim()).filter(Boolean);
+  const missingOf = (d) => [!TYPES.includes(d.type) && "复议类型", !VERDICTS.includes(d.verdict) && "团队建议结论", !String(d.reason || "").trim() && "复议说明"].filter(Boolean);
+  const unxml = (s) => String(s || "").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  const tag = (xml, name) => (String(xml).match(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`)) || [])[1] || "";
+  function left(ms) {
+    if (ms <= 0) return "已截止";
+    const d = Math.floor(ms / 86400000), h = Math.floor((ms % 86400000) / 3600e3), m = Math.floor((ms % 3600e3) / 60000);
+    return d ? `还剩 ${d} 天 ${h} 小时` : h ? `还剩 ${h} 小时 ${m} 分` : `还剩 ${m} 分`;
+  }
+  // 链接格式：#1.<链接ID>.<钥匙>.<签名起-止>.<签名>.<SecretId>
+  function parseFragment(hash) {
+    const parts = String(hash || "").replace(/^#/, "").split(".");
+    if (parts.length !== 6 || parts[0] !== "1") return null;
+    const [, id, key, t, sig, ak] = parts;
+    if (!/^[\w-]{16,}$/.test(id) || !/^[\w-]{43}$/.test(key) || !/^\d+-\d+$/.test(t) || !/^[0-9a-f]{40}$/.test(sig) || !/^[A-Za-z0-9]{10,}$/.test(ak)) return null;
+    return { id, key: b64uBytes(key), t: t.replace("-", ";"), sig, ak };
   }
 
-  async function timed(url, options, limitMs) {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), limitMs);
-    const t0 = performance.now();
-    try {
-      await fetch(url, { ...options, signal: ctrl.signal });
-      return { ok: true, ms: Math.round(performance.now() - t0) };
-    } catch (error) {
-      return { ok: false, ms: Math.round(performance.now() - t0), why: error && error.name === "AbortError" ? "超时" : "连不上" };
-    } finally { clearTimeout(timer); }
-  }
-
-  async function cryptoCheck() {
-    if (!window.isSecureContext) return { cls: "bad", detail: "不是 https 打开的，浏览器不让加密" };
-    if (!(window.crypto && crypto.subtle)) return { cls: "bad", detail: "浏览器不支持加密" };
-    try {
-      const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
-      const iv = crypto.getRandomValues(new Uint8Array(12));
-      const plain = "团队复议测试";
-      const enc = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(plain));
-      const dec = new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, enc));
-      return dec === plain ? { cls: "ok", detail: "能在浏览器里加密和解开" } : { cls: "bad", detail: "加密结果不对" };
-    } catch (error) { return { cls: "bad", detail: `加密出错：${error && error.name || "未知"}` }; }
-  }
-
-  function storeCheck() {
-    try {
-      const k = "qc-review-check";
-      localStorage.setItem(k, "1");
-      const okay = localStorage.getItem(k) === "1";
-      localStorage.removeItem(k);
-      return okay ? { cls: "ok", detail: "没交上去的改动能先存在这台电脑上" } : { cls: "bad", detail: "存不进去" };
-    } catch { return { cls: "slow", text: "不可用", detail: "浏览器禁止本机暂存（无痕模式常见）；能填，但断网时改动会丢" }; }
-  }
-
-  function browserCheck() {
-    const ua = navigator.userAgent;
-    const pick = (re, name) => { const m = ua.match(re); return m ? { name, major: Number(m[1].split(".")[0]) } : null; };
-    const b = pick(/Edg\/([\d.]+)/, "Edge") || pick(/QQBrowser\/([\d.]+)/, "QQ浏览器") || pick(/Firefox\/([\d.]+)/, "Firefox")
-      || pick(/Chrome\/([\d.]+)/, "Chrome") || pick(/Version\/([\d.]+).*Safari/, "Safari");
-    const shell = /wxwork/i.test(ua) ? "企业微信内置" : /Lark|Feishu/i.test(ua) ? "飞书内置" : /MicroMessenger/i.test(ua) ? "微信内置"
-      : /DingTalk/i.test(ua) ? "钉钉内置" : /360SE|360EE/i.test(ua) ? "360 浏览器" : "";
-    const name = b ? `${b.name} ${b.major}` : "未识别的浏览器";
-    const detail = shell ? `${shell}（${name}）` : name;
-    const old = b && ((b.name === "Chrome" || b.name === "Edge") ? b.major < 90 : b.name === "Firefox" ? b.major < 90 : b.name === "Safari" ? b.major < 14 : false);
-    return old ? { cls: "slow", text: "版本较旧", detail } : { cls: "ok", text: "已识别", detail };
-  }
-
-  async function run() {
-    if (running) return;
-    running = true;
-    ROWS.forEach(([k]) => { R[k] = { cls: "wait", detail: "" }; });
-    $("copied").textContent = "";
-    draw();
-    const local = location.protocol === "file:";
-    $("localWarn").hidden = !local;
-    // 1 打开这个页面：浏览器自己记的这次加载用时
-    const nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
-    const loadMs = nav ? Math.round(nav.responseEnd - nav.startTime) : 0;
-    R.page = local ? { cls: "slow", text: "本机文件", detail: "不是从 github.io 打开的" }
-      : loadMs > 0 ? { cls: grade(loadMs, 3000, 8000), detail: `用时 ${secs(loadMs)}`, short: secs(loadMs) } : { cls: "ok", detail: "已打开" };
-    R.browser = browserCheck();
-    R.store = storeCheck();
-    draw();
-    // 2 再取一次页面（不用缓存），看 github.io 稳不稳
-    if (!local) {
-      const again = await timed(`${location.href.split("#")[0].split("?")[0]}?t=${Date.now()}`, { cache: "no-store" }, 15000);
-      R.again = again.ok ? { cls: grade(again.ms, 3000, 8000), detail: `用时 ${secs(again.ms)}`, short: secs(again.ms) } : { cls: "bad", text: again.why, detail: `${secs(again.ms)} 后${again.why}` };
-    } else R.again = { cls: "slow", text: "本机文件", detail: "放到 GitHub Pages 后再测" };
-    draw();
-    // 3 腾讯云存储（广州）：只看连不连得上、多快（不读内容）
-    const cos = await timed(`${COS_URL}?t=${Date.now()}`, { mode: "no-cors", cache: "no-store" }, 10000);
-    R.cos = cos.ok ? { cls: grade(cos.ms, 1500, 5000), detail: `用时 ${secs(cos.ms)}`, short: secs(cos.ms) } : { cls: "bad", text: cos.why, detail: `${secs(cos.ms)} 后${cos.why}` };
-    draw();
-    // 4 浏览器加密
-    R.crypto = await cryptoCheck();
-    running = false;
-    draw();
-  }
-
-  $("team").addEventListener("click", (e) => {
-    const b = e.target.closest("button[data-t]");
-    if (!b) return;
-    team = b.dataset.t;
-    document.querySelectorAll("#team button").forEach((x) => x.classList.toggle("on", x === b));
-    draw();
-  });
-  $("name").addEventListener("input", draw);
-  $("rerun").addEventListener("click", run);
-  $("copy").addEventListener("click", async () => {
-    const text = $("summary").textContent;
-    let done = false;
-    try { await navigator.clipboard.writeText(text); done = true; } catch { /* 有的内置浏览器不让写剪贴板 */ }
-    if (!done) {
-      const range = document.createRange(); range.selectNodeContents($("summary"));
-      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
-      try { done = document.execCommand("copy"); } catch { done = false; }
+  // ===================== 数据：读、写、同步（不碰页面） =====================
+  function createModel(env) {
+    const { fetch, subtle, storage, now, random } = env;
+    const S = { phase: "loading", message: "", link: null, key: null, prefix: "", idx: null, batch: null, byId: new Map(),
+      server: new Map(), etags: new Map(), mine: new Set(), local: new Map(), flash: new Map(), me: "", lastSync: 0,
+      offline: false, saveError: "", closed: false, clientId: random() };
+    const listeners = new Set();
+    const changed = (what) => listeners.forEach((f) => f(what));
+    const url = (key, t, sig, listPrefix) => `${COS}/${key ? key.split("/").map(enc).join("/") : ""}?${listPrefix ? `prefix=${enc(listPrefix)}&` : ""}q-sign-algorithm=sha1&q-ak=${S.link.ak}&q-sign-time=${enc(t)}&q-key-time=${enc(t)}&q-header-list=host&q-url-param-list=${listPrefix ? "prefix" : ""}&q-signature=${sig}`;
+    async function seal(obj, aad) {
+      const iv = env.getRandomValues(new Uint8Array(12));
+      const ct = new Uint8Array(await subtle.encrypt({ name: "AES-GCM", iv, additionalData: te.encode(aad) }, S.key, te.encode(JSON.stringify(obj))));
+      const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return out;
     }
-    $("copied").textContent = done ? (team ? "已复制，发给质检就行。" : "已复制。最好先选一下团队再复制。") : "复制不了，请手动选中上面这段文字复制，或截图发给质检。";
+    async function unseal(bytes, aad) {
+      const b = new Uint8Array(bytes);
+      const pt = await subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12), additionalData: te.encode(aad) }, S.key, b.slice(12));
+      return JSON.parse(td.decode(pt));
+    }
+    async function getBin(u, aad) {
+      const res = await fetch(u, { cache: "no-store" });
+      if (res.status !== 200) return { status: res.status };
+      return { status: 200, data: await unseal(await res.arrayBuffer(), aad) };
+    }
+    const invalid = (message) => { S.phase = "invalid"; S.message = message; changed("all"); return false; };
+    async function loadIndex() {
+      let r;
+      try { r = await getBin(url(`${S.prefix}index.bin`, S.link.t, S.link.sig), `${S.prefix}index.bin`); }
+      catch (error) {
+        if (error && error.name === "OperationError") return invalid("这个链接不对（钥匙对不上）。请回团队群里重新点开完整的链接。");
+        if (S.phase === "ready") { S.offline = true; changed("status"); return true; }
+        S.phase = "error"; S.message = "连不上腾讯云存储。请检查网络后刷新页面；一直打不开就联系质检。"; changed("all"); return false;
+      }
+      if (r.status === 404 || r.status === 403) {
+        if (S.phase === "ready") { S.gone = true; S.closed = true; changed("all"); return false; }
+        return invalid("这个链接已失效：这一批已经截止回收，或者被质检作废了。有疑问请联系质检。");
+      }
+      if (r.status !== 200) { S.offline = true; changed("status"); return S.phase === "ready"; }
+      const old = S.idx;
+      S.idx = r.data;
+      S.closed = now() >= S.idx.deadline;
+      if (old && old.deadline !== S.idx.deadline) changed("all");
+      return true;
+    }
+    function restorePending() {
+      try {
+        const saved = JSON.parse(storage.getItem(`qcr:${S.link.id}:pending`) || "{}");
+        for (const [id, v] of Object.entries(saved)) if (S.byId.has(id)) S.local.set(id, { submit: !!v.submit, type: v.type || "", verdict: v.verdict || "", reason: v.reason || "", dirty: true, ver: 1 });
+      } catch { /* 读不到本机暂存就算了 */ }
+    }
+    function persistPending() {
+      const out = {};
+      for (const [id, l] of S.local) if (l.dirty || l.saving) out[id] = { submit: l.submit, type: l.type, verdict: l.verdict, reason: l.reason };
+      try { if (Object.keys(out).length) storage.setItem(`qcr:${S.link.id}:pending`, JSON.stringify(out)); else storage.removeItem(`qcr:${S.link.id}:pending`); } catch { /* 无痕模式等存不了 */ }
+    }
+    async function boot(hash) {
+      S.link = parseFragment(hash);
+      if (!S.link) return invalid("这个链接不完整。请回团队群里重新点开完整的链接（复制时不要只复制一半）。");
+      if (!subtle) return invalid("这个浏览器不支持加密，请换用 Chrome 或 Edge 打开。");
+      S.prefix = `r/${S.link.id}/`;
+      try { S.key = await subtle.importKey("raw", S.link.key, "AES-GCM", false, ["encrypt", "decrypt"]); }
+      catch { return invalid("这个链接不对（钥匙格式不对）。请回团队群里重新点开完整的链接。"); }
+      if (!(await loadIndex())) return false;
+      let b;
+      try { b = await getBin(url(`${S.prefix}batch.bin`, S.idx.get.t, S.idx.get.batch), `${S.prefix}batch.bin`); }
+      catch { S.phase = "error"; S.message = "这一批的内容读不出来，请刷新页面再试。"; changed("all"); return false; }
+      if (b.status !== 200) return invalid("这个链接已失效：这一批已经截止回收，或者被质检作废了。有疑问请联系质检。");
+      S.batch = b.data;
+      S.byId = new Map(S.batch.rows.map((r) => [String(r.id), r]));
+      try { S.me = storage.getItem(`qcr:me:${S.batch.team}`) || ""; } catch { S.me = ""; }
+      restorePending();
+      S.phase = "ready";
+      await sync(true);
+      changed("all");
+      for (const id of [...S.local.keys()]) if (S.local.get(id).dirty) save(id);
+      return true;
+    }
+    async function sync(first = false) {
+      if (S.phase !== "ready" || S.syncing || S.gone) return;
+      S.syncing = true;
+      let flashed = false, got = 0; const wasOffline = S.offline;
+      try {
+        const res = await fetch(url("", S.idx.get.t, S.idx.get.list, `${S.prefix}in/`), { cache: "no-store" });
+        if (res.status === 403 || res.status === 404) { await loadIndex(); return; }
+        if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
+        const xml = await res.text();
+        const items = [...xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)].map((m) => ({ key: unxml(tag(m[1], "Key")), etag: unxml(tag(m[1], "ETag")).replace(/"/g, ""), at: Date.parse(tag(m[1], "LastModified")) || now() }));
+        const todo = items.filter((o) => { const id = (o.key.slice(`${S.prefix}in/`.length).match(/^(\d+)\.bin$/) || [])[1]; o.id = id; return id && S.byId.has(id) && S.etags.get(id) !== o.etag; });
+        for (let i = 0; i < todo.length; i += 6) {
+          await Promise.all(todo.slice(i, i + 6).map(async (o) => {
+            let r;
+            try { r = await getBin(url(o.key, S.idx.get.t, S.idx.get.s[o.id]), o.key); } catch { return; }
+            if (r.status !== 200 || !r.data || String(r.data.recordId) !== o.id) return;
+            const mine = S.mine.has(o.etag) || r.data.client === S.clientId;
+            S.etags.set(o.id, o.etag);
+            const prev = S.server.get(o.id);
+            if (prev && prev.at > o.at) return;
+            S.server.set(o.id, { submit: r.data.submit === true, type: r.data.type || "", verdict: r.data.verdict || "", reason: String(r.data.reason || "").slice(0, REASON_MAX), editor: String(r.data.editor || "").slice(0, 30), at: o.at });
+            got += 1;
+            if (!first && !mine) { S.flash.set(o.id, { editor: r.data.editor, at: o.at }); flashed = true; }
+          }));
+        }
+        S.lastSync = now(); S.offline = false;
+      } catch { S.offline = true; }
+      finally { S.syncing = false; changed(flashed ? "peer" : got || wasOffline !== S.offline ? "sync" : "quiet"); }
+    }
+    const view = (id) => {
+      const l = S.local.get(id); if (l) return { ...l, editor: S.me, local: true };
+      const s = S.server.get(id); if (s) return { ...s, local: false };
+      return { submit: false, type: "", verdict: "", reason: "", editor: "", local: false, none: true };
+    };
+    function edit(id, patch) {
+      if (S.closed || !S.me || !S.byId.has(id)) return false;
+      const base = view(id);
+      const next = { submit: base.submit, type: base.type, verdict: base.verdict, reason: base.reason, ...patch };
+      if (typeof next.reason === "string") next.reason = next.reason.slice(0, REASON_MAX);
+      const cur = S.local.get(id);
+      S.local.set(id, { ...next, dirty: true, saving: cur?.saving || false, ver: (cur?.ver || 0) + 1 });
+      S.flash.delete(id);
+      persistPending();
+      return true;
+    }
+    async function save(id) {
+      const l = S.local.get(id);
+      if (!l || !l.dirty || l.saving) return;
+      if (S.closed) return;
+      const ver = l.ver;
+      const rec = { v: 1, recordId: id, submit: !!l.submit, type: l.type || "", verdict: l.verdict || "", reason: l.reason || "", editor: S.me, editedAt: new Date(now()).toISOString(), client: S.clientId };
+      l.saving = true; l.dirty = false; changed("status");
+      try {
+        const body = await seal(rec, `${S.prefix}in/${id}.bin`);
+        const put = () => fetch(url(`${S.prefix}in/${id}.bin`, S.idx.put.t, S.idx.put.s[id]), { method: "PUT", body, headers: { "Content-Type": "application/octet-stream" } });
+        let res = await put();
+        if (res.status === 403) {
+          await loadIndex();
+          if (S.closed || S.phase !== "ready") throw Object.assign(new Error("closed"), { closed: true });
+          res = await put();
+        }
+        if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
+        const etag = String(res.headers.get("ETag") || "").replace(/"/g, "");
+        if (etag) { S.mine.add(etag); S.etags.set(id, etag); }
+        S.server.set(id, { submit: rec.submit, type: rec.type, verdict: rec.verdict, reason: rec.reason, editor: S.me, at: now() });
+        const cur = S.local.get(id);
+        if (cur && cur.ver === ver && !cur.dirty) S.local.delete(id); else if (cur) cur.saving = false;
+        S.saveError = "";
+        S.savedAt = now();
+      } catch (error) {
+        const cur = S.local.get(id);
+        if (cur) { cur.saving = false; cur.dirty = true; }
+        S.saveError = error && error.closed ? "已截止，这一处没交上去" : "有修改没交上去，网络好了会自动重试";
+      } finally { persistPending(); changed("status"); }
+    }
+    const pending = () => [...S.local.values()].filter((l) => l.dirty || l.saving).length;
+    function setMe(name) {
+      S.me = String(name || "").trim().slice(0, 30);
+      try { if (S.me) storage.setItem(`qcr:me:${S.batch.team}`, S.me); else storage.removeItem(`qcr:me:${S.batch.team}`); } catch { /* 存不了下次再问 */ }
+      changed("all");
+    }
+    function tick() {
+      const was = S.closed;
+      if (S.idx && !S.gone) S.closed = now() >= S.idx.deadline;
+      for (const [id, f] of S.flash) if (now() - f.at > 120000) S.flash.delete(id);
+      if (S.closed !== was) changed("all");
+    }
+    const rowsOf = (name) => S.batch ? S.batch.rows.filter((r) => name && splitAgents(r.agents).includes(name)) : [];
+    function counts() {
+      const rows = S.batch ? S.batch.rows : [];
+      let sub = 0, bad = 0, filled = 0;
+      for (const r of rows) { const v = view(String(r.id)); if (!v.none) filled += 1; if (v.submit) { sub += 1; if (missingOf(v).length) bad += 1; } }
+      return { total: rows.length, mine: rowsOf(S.me).length, sub, bad, filled };
+    }
+    return { S, boot, sync, loadIndex, edit, save, view, pending, setMe, tick, rowsOf, counts, on: (f) => listeners.add(f), url };
+  }
+
+  // ===================== 界面（只拼字符串） =====================
+  function renderTop(M, now) {
+    const { S } = M;
+    const dl = S.idx.deadline;
+    const p = M.pending();
+    const save = S.closed ? ["", "已截止，不能再改"] : p && S.saveError ? ["warn", S.saveError] : p ? ["", "正在保存……"] : S.savedAt ? ["", `全部已保存 · ${hm(S.savedAt)}`] : ["", "改动会自动保存"];
+    return `<div class="top"><div><p class="eyebrow">TEAM REVIEW · ${esc(S.batch.team)}</p><h1>客服质检团队复议</h1><div class="meta">${esc(S.batch.period)} · ${S.batch.rows.length} 张问题票${S.offline ? " · 网络断了，正在重连" : ""}</div></div>
+      <div class="deadline"><small>截止时间</small><b>${fmt(dl)}</b><span>${S.closed ? "已截止" : left(dl - now)}</span></div>
+      <div class="save ${save[0]}">${esc(save[1])}</div></div>`;
+  }
+  function renderWho(M, ui) {
+    const { S } = M;
+    if (S.me) return `<section class="panel"><div class="who-bar"><span>你是：<b>${esc(S.me)}</b></span><span class="meta">你负责 ${M.rowsOf(S.me).length} 行 · 每一处改动都会记下你的名字</span><button class="text-btn" data-act="me-change">换人</button></div></section>`;
+    return `<section class="panel"><h2>先选一下你是谁</h2><div class="meta">只问这一次，记在这台电脑上。每一行会记下是谁填的、几点改的。</div>
+      <div class="who-grid">${S.batch.names.map((n) => `<button data-act="me" data-name="${esc(n)}">${esc(n)}</button>`).join("")}</div>
+      <div class="who-other"><span class="meta">名单里没有我（比如组长）：</span><input id="whoOther" maxlength="20" placeholder="填你的名字" value="${esc(ui.other || "")}"><button class="btn secondary" data-act="me-other">确定</button></div></section>`;
+  }
+  function rowState(M, id, v) {
+    const { S } = M;
+    const l = S.local.get(id), f = S.flash.get(id);
+    if (l && l.saving) return `<div class="row-state">正在保存……</div>`;
+    if (l && l.dirty && S.saveError) return `<div class="row-state err">${esc(S.saveError)}</div>`;
+    if (f) return `<div class="row-state peer">${esc(f.editor)} 刚改了这一行（${hm(f.at)}）</div>`;
+    if (v.submit && missingOf(v).length) return `<div class="row-state warn">还差：${missingOf(v).join("、")}（截止前补上才会进二审）</div>`;
+    if (!v.none && !v.local) return `<div class="row-state">已保存 · ${esc(v.editor)} ${hm(v.at)}</div>`;
+    if (!S.me && !S.closed) return `<div class="row-state">先在上面选你是谁，才能填写</div>`;
+    return "";
+  }
+  function renderCard(M, r, ui) {
+    const { S } = M;
+    const id = String(r.id), v = M.view(id);
+    const lock = S.closed || !S.me;
+    const open = ui.expanded.has(id);
+    const seg = (field, options, current) => `<div class="seg">${options.map((o) => `<button data-act="set" data-id="${esc(id)}" data-field="${field}" data-value="${esc(o)}" class="${current === o ? "on" : ""}" aria-pressed="${current === o}" ${lock ? "disabled" : ""}>${esc(o)}</button>`).join("")}</div>`;
+    const mine = S.me && splitAgents(r.agents).includes(S.me);
+    return `<article class="panel card${S.flash.has(id) ? " flash" : ""}" data-card="${esc(id)}">
+      <div class="card-head"><b>票号 ${esc(r.ticketNo)}</b><span class="product-tag">${esc(r.product)}</span><span>${esc(r.dataDate)}${r.issue ? ` · ${esc(r.issue)}` : ""}${r.keyword ? ` / ${esc(r.keyword)}` : ""} · 责任客服 ${esc(r.agents || "—")}</span>${mine ? '<span class="mine">我负责</span>' : ""}</div>
+      <div class="card-body">
+        <div class="info"><dl>
+          <dt>玩家问题</dt><dd><span class="${open ? "" : "clamp"}">${esc(r.question || "—")}</span></dd>
+          <dt>AI 结论</dt><dd>${esc(r.ai || "—")}</dd>
+          ${open ? `<dt>异常证据</dt><dd>${esc(r.evidence || "—")}</dd>` : ""}
+          <dt>初审</dt><dd><span class="status ${r.initial === "异常" ? "abnormal" : "normal"}">${esc(r.initial || "—")}</span> ${esc(r.reviewer)}${r.reviewedAt ? ` · ${esc(r.reviewedAt)}` : ""}${r.initialNote ? `<div class="${open ? "" : "clamp"}" style="margin-top:4px">${esc(r.initialNote)}</div>` : ""}</dd>
+        </dl><button class="text-btn" data-act="expand" data-id="${esc(id)}">${open ? "收起" : "展开全部（含异常证据）"}</button></div>
+        <div class="fill">
+          <div class="f-row"><span class="f-label">是否提交二审</span>${seg("submit", ["否", "是"], v.submit ? "是" : "否")}</div>
+          ${v.submit ? `<div class="f-row"><span class="f-label">复议类型</span>${seg("type", TYPES, v.type)}</div>
+          <div class="f-row"><span class="f-label">团队建议结论</span>${seg("verdict", VERDICTS, v.verdict)}</div>
+          <div class="f-row"><span class="f-label">团队复议说明</span><textarea data-id="${esc(id)}" maxlength="${REASON_MAX}" placeholder="写清申诉事实、依据或更正内容" ${lock ? "disabled" : ""}>${esc(v.reason)}</textarea><span class="count" data-count="${esc(id)}">${String(v.reason || "").length} / ${REASON_MAX}</span></div>` : ""}
+          <div data-state="${esc(id)}">${rowState(M, id, v)}</div>
+        </div>
+      </div></article>`;
+  }
+  function visibleRows(M, ui) {
+    const { S } = M;
+    const mineIds = new Set(M.rowsOf(S.me).map((r) => String(r.id)));
+    return S.batch.rows.filter((r) => {
+      const id = String(r.id), v = M.view(id);
+      return ui.filter === "mine" ? mineIds.has(id) : ui.filter === "sub" ? v.submit : ui.filter === "bad" ? v.submit && missingOf(v).length > 0 : true;
+    });
+  }
+  function renderPage(M, ui, now) {
+    const { S } = M;
+    if (S.phase === "invalid" || S.phase === "error") return `<div class="center panel"><p class="eyebrow">TEAM REVIEW</p><h2>${S.phase === "invalid" ? "打不开这个链接" : "暂时打不开"}</h2><p>${esc(S.message)}</p></div>`;
+    if (S.phase !== "ready") return `<div class="center"><p>正在打开……</p></div>`;
+    const c = M.counts();
+    const tabs = [["mine", `我负责的 ${c.mine}`], ["all", `全部 ${c.total}`], ["sub", `要提交二审的 ${c.sub}`], ["bad", `没填完整的 ${c.bad}`]];
+    const list = visibleRows(M, ui);
+    return `${renderTop(M, now)}<main>
+      ${S.gone ? `<div class="banner closed"><b>这一批已经回收</b>（或者被质检提前截止、作废），云上的内容已删除，不能再改了。下面是你这台电脑上最后看到的内容。</div>` : S.closed ? `<div class="banner closed"><b>已截止（${fmt(S.idx.deadline)}）</b>：现在不能再改了。质检会按截止那一刻最后保存的内容做二审：这一批提交二审 ${c.sub - c.bad} 行${c.bad ? `，另有 ${c.bad} 行没填完整，不会进二审` : ""}。${M.pending() ? "<br>这台电脑上还有修改没在截止前交上去，那几处不算。" : ""}</div>` : ""}
+      ${renderWho(M, ui)}
+      <div class="guide">只处理要申诉或要更正的票：把“是否提交二审”点成“是”，再选复议类型、团队建议结论，写清复议说明。没点“是”的行就当无复议。每一处改动自动保存，截止前都能改；同队的人半分钟左右能看到彼此的修改。多人改同一行时，以最后保存的为准。</div>
+      <div class="tabs">${tabs.map(([k, t]) => `<button data-act="filter" data-f="${k}" class="${ui.filter === k ? "on" : ""}">${t}</button>`).join("")}</div>
+      <div id="list">${list.length ? list.map((r) => renderCard(M, r, ui)).join("") : `<div class="panel empty">${ui.filter === "mine" ? (S.me ? "这一批里没有你负责的票，可以点“全部”看。" : "先在上面选你是谁。") : "这里没有票。"}</div>`}</div>
+      <p class="foot">这个页面的内容是加密的，只有拿到链接的人能看到，请勿转发到团队以外。${S.lastSync ? `最近同步 ${hm(S.lastSync)}。` : ""}</p>
+    </main>`;
+  }
+
+  if (CFG.noView) { window.QCR = { createModel, renderPage, renderCard, visibleRows, parseFragment, splitAgents, missingOf, fmt, left }; return; }
+
+  // ===================== 接线（真浏览器里） =====================
+  const app = document.getElementById("app");
+  const ui = { filter: "all", expanded: new Set(), other: "" };
+  const M = createModel({ fetch: window.fetch.bind(window), subtle: window.crypto && window.crypto.subtle, getRandomValues: (a) => window.crypto.getRandomValues(a),
+    storage: window.localStorage, now: () => Date.now(), random: () => Math.random().toString(36).slice(2) + Date.now().toString(36) });
+  const saveTimers = new Map();
+  function paint() {
+    const focus = document.activeElement && document.activeElement.matches && document.activeElement.matches("textarea[data-id]") ? document.activeElement : null;
+    const fid = focus && focus.dataset.id, sel = focus ? [focus.selectionStart, focus.selectionEnd] : null;
+    const y = window.scrollY;
+    app.innerHTML = renderPage(M, ui, Date.now());
+    if (fid) { const t = app.querySelector(`textarea[data-id="${fid}"]`); if (t) { t.focus(); try { t.setSelectionRange(sel[0], sel[1]); } catch { /* 不支持就算了 */ } } }
+    window.scrollTo(0, y);
+  }
+  function paintStatus() {
+    const top = app.querySelector(".top");
+    if (top && M.S.phase === "ready") top.outerHTML = renderTop(M, Date.now());
+    for (const el of app.querySelectorAll("[data-state]")) { const id = el.dataset.state; el.innerHTML = rowState(M, id, M.view(id)); }
+  }
+  let typing = false;
+  M.on((what) => { if (what === "quiet") return; if (what === "status" || (typing && what !== "all")) paintStatus(); else paint(); });
+  function scheduleSave(id, ms) { clearTimeout(saveTimers.get(id)); saveTimers.set(id, setTimeout(() => { saveTimers.delete(id); M.save(id); }, ms)); }
+  app.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-act]");
+    if (!b || b.disabled) return;
+    const act = b.dataset.act;
+    if (act === "me") { M.setMe(b.dataset.name); ui.filter = M.rowsOf(M.S.me).length ? "mine" : "all"; paint(); return; }
+    if (act === "me-other") { const v = (app.querySelector("#whoOther") || {}).value || ""; if (v.trim()) { M.setMe(v); ui.filter = M.rowsOf(M.S.me).length ? "mine" : "all"; paint(); } return; }
+    if (act === "me-change") { M.setMe(""); paint(); return; }
+    if (act === "filter") { ui.filter = b.dataset.f; M.S.flash.clear(); paint(); return; }
+    if (act === "expand") { const id = b.dataset.id; ui.expanded.has(id) ? ui.expanded.delete(id) : ui.expanded.add(id); paint(); return; }
+    if (act === "set") {
+      const field = b.dataset.field, value = b.dataset.value;
+      if (M.edit(b.dataset.id, { [field]: field === "submit" ? value === "是" : value })) { paint(); scheduleSave(b.dataset.id, 300); }
+    }
   });
-  run();
+  app.addEventListener("input", (e) => {
+    if (e.target.id === "whoOther") { ui.other = e.target.value; return; }
+    const t = e.target.closest("textarea[data-id]");
+    if (!t || e.isComposing) return;
+    typing = true;
+    if (M.edit(t.dataset.id, { reason: t.value })) {
+      const c = app.querySelector(`[data-count="${t.dataset.id}"]`); if (c) c.textContent = `${t.value.length} / ${REASON_MAX}`;
+      scheduleSave(t.dataset.id, 1500);
+    }
+  });
+  app.addEventListener("compositionend", (e) => { const t = e.target.closest && e.target.closest("textarea[data-id]"); if (t) t.dispatchEvent(new Event("input", { bubbles: true })); });
+  app.addEventListener("focusout", (e) => { const t = e.target.closest && e.target.closest("textarea[data-id]"); if (t) { typing = false; scheduleSave(t.dataset.id, 0); setTimeout(paint, 50); } });
+  app.addEventListener("keydown", (e) => { if (e.target.id === "whoOther" && e.key === "Enter") { e.preventDefault(); app.querySelector('[data-act="me-other"]').click(); } });
+  window.addEventListener("beforeunload", (e) => { if (M.pending()) { e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("hashchange", () => location.reload());
+  (async () => {
+    await M.boot(location.hash);
+    ui.filter = M.S.me && M.rowsOf(M.S.me).length ? "mine" : "all";
+    paint();
+    let lastIndex = Date.now();
+    const loop = async () => {
+      if (M.S.phase === "ready") {
+        if (Date.now() - lastIndex > CFG.indexMs) { lastIndex = Date.now(); await M.loadIndex(); }
+        M.tick();
+        await M.sync();
+        for (const [id, l] of M.S.local) if (l.dirty && !l.saving && !saveTimers.has(id)) M.save(id);
+      }
+      setTimeout(loop, document.visibilityState === "visible" ? CFG.syncMs : CFG.hiddenSyncMs);
+    };
+    setTimeout(loop, CFG.syncMs);
+    setInterval(() => { if (M.S.phase === "ready") { M.tick(); paintStatus(); } }, 30000);
+    setInterval(() => { for (const [id, l] of M.S.local) if (l.dirty && !l.saving) M.save(id); }, CFG.retryMs);
+  })();
 })();
 </script>
 </body>
