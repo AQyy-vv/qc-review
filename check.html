@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>团队复议链接 · 网络测试</title>
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f9;color:#20384b;font:14px/1.7 "Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:28px 18px 60px}
+.eyebrow{margin:0;color:#55738b;font-size:11px;font-weight:800;letter-spacing:.17em}
+h1{margin:4px 0 6px;color:#102a43;font-size:24px}
+.lead{margin:0 0 18px;color:#4f6b80;font-size:13px}
+.panel{background:#fff;border:1px solid #d9e3eb;border-radius:13px;box-shadow:0 8px 24px rgba(24,52,75,.06);padding:16px 18px;margin-bottom:14px}
+.who{display:flex;gap:28px;flex-wrap:wrap}
+.f{display:block;margin:0 0 6px;color:#587186;font-size:12px;font-weight:800}
+.seg{display:flex;gap:6px}
+.seg button{min-height:34px;border:1px solid #cbd8e2;border-radius:7px;background:#fff;padding:4px 18px;color:#294d68;font:inherit;font-size:13px;cursor:pointer}
+.seg button.on{border-color:#176fc1;background:#176fc1;color:#fff;font-weight:700}
+input[type=text]{width:220px;height:36px;border:1px solid #cbd8e2;border-radius:8px;padding:0 10px;font:inherit;font-size:13px}
+.row{display:grid;grid-template-columns:150px minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #edf1f5}
+.row:first-child{border-top:0}
+.row b{color:#1d374c;font-size:13px}
+.row .detail{color:#637d91;font-size:12px;overflow-wrap:anywhere}
+.status{display:inline-block;min-width:64px;text-align:center;border-radius:5px;padding:3px 8px;font-size:12px;font-weight:800;white-space:nowrap}
+.ok{background:#e9f8f2;color:#14745d}.slow{background:#fff7e8;color:#9c610e}.bad{background:#fff0f0;color:#b72e3a}.wait{background:#eef2f5;color:#60798d}
+.verdict{margin:0 0 10px;font-size:15px;font-weight:800;color:#1d374c}
+.verdict.good{color:#14745d}.verdict.warn{color:#9c610e}.verdict.fail{color:#b72e3a}
+.copy-box{padding:10px 12px;border:1px dashed #c7d5e0;border-radius:8px;background:#f8fafb;color:#294459;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.btn{min-height:36px;border:1px solid transparent;border-radius:8px;padding:8px 16px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.btn.primary{background:#176fc1;color:#fff}.btn.secondary{border-color:#c7d5e0;background:#fff;color:#294d68}
+.note{margin:8px 0 0;color:#7d93a4;font-size:12px}
+.warn-box{margin-bottom:14px;padding:12px 14px;border:1px solid #ead59a;border-radius:10px;background:#fff9e6;color:#6b4f12;font-size:13px}
+@media(max-width:560px){.row{grid-template-columns:1fr auto}.row .detail{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">TEAM REVIEW · NETWORK CHECK</p>
+  <h1>团队复议链接 · 网络测试</h1>
+  <p class="lead">以后团队复议会改成发链接、在线填写。打开这个页面就是在测你这台电脑能不能用，大约 10 秒。测完选一下团队、填上名字，点“复制结果”发回给质检。这个页面不收集、不上传任何内容。</p>
+  <div class="warn-box" id="localWarn" hidden>这是在本机直接打开的文件，测不出团队那边的网络。请把它放到 GitHub Pages 上，用 github.io 的链接打开再测。</div>
+  <section class="panel">
+    <div class="who">
+      <div><span class="f">你的团队</span><div class="seg" id="team"><button type="button" data-t="FZ">FZ</button><button type="button" data-t="YT">YT</button><button type="button" data-t="CD">CD</button></div></div>
+      <div><label class="f" for="name">你的名字（选填）</label><input type="text" id="name" maxlength="20" placeholder="例如 张三"></div>
+    </div>
+  </section>
+  <section class="panel" id="checks"></section>
+  <section class="panel">
+    <p class="verdict" id="verdict">正在测试…</p>
+    <div class="copy-box" id="summary"></div>
+    <div class="actions"><button type="button" class="btn primary" id="copy">复制结果</button><button type="button" class="btn secondary" id="rerun">再测一次</button></div>
+    <p class="note" id="copied"></p>
+  </section>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  // 要测的东西：以后的填写页放在 GitHub Pages，票和填写内容走腾讯云存储（广州），浏览器里加密、本机暂存没交上去的改动
+  const COS_URL = "https://cos.ap-guangzhou.myqcloud.com/";
+  const ROWS = [
+    ["page", "打开这个页面"],
+    ["again", "再取一次页面"],
+    ["cos", "腾讯云存储（广州）"],
+    ["crypto", "浏览器加密"],
+    ["store", "本机暂存"],
+    ["browser", "浏览器"],
+  ];
+  const LABEL = { ok: "正常", slow: "偏慢", bad: "不通", wait: "测试中" };
+  const R = {};
+  let team = "", running = false;
+
+  const secs = (ms) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} 秒` : `${ms} 毫秒`);
+  const grade = (ms, okMs, slowMs) => (ms <= okMs ? "ok" : ms <= slowMs ? "slow" : "bad");
+  const pad = (n) => String(n).padStart(2, "0");
+  const stamp = () => { const d = new Date(); return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+
+  function draw() {
+    $("checks").innerHTML = ROWS.map(([k, name]) => {
+      const r = R[k] || { cls: "wait", detail: "" };
+      const text = r.text || LABEL[r.cls];
+      return `<div class="row"><b>${name}</b><span class="detail">${r.detail || ""}</span><span class="status ${r.cls}">${text}</span></div>`;
+    }).join("");
+    const keys = ["page", "again", "cos", "crypto", "store", "browser"];
+    const done = keys.every((k) => R[k] && R[k].cls !== "wait");
+    const nameOf = (k) => ROWS.find((x) => x[0] === k)[1];
+    const bad = keys.filter((k) => R[k] && R[k].cls === "bad").map(nameOf);
+    const slow = keys.filter((k) => R[k] && R[k].cls === "slow").map((k) => `${nameOf(k)}${R[k].text || "偏慢"}`);
+    const v = $("verdict");
+    if (!done) { v.textContent = "正在测试…"; v.className = "verdict"; }
+    else if (location.protocol === "file:") { v.textContent = "这是本机打开的文件，只测了腾讯云存储和加密；放到 GitHub Pages 上用 github.io 的链接打开再测。"; v.className = "verdict warn"; }
+    else if (bad.length) { v.textContent = `有问题：${bad.join("、")}不通。请点“复制结果”发给质检。`; v.className = "verdict fail"; }
+    else if (slow.length) { v.textContent = `能用，但${slow.join("、")}。请点“复制结果”发给质检。`; v.className = "verdict warn"; }
+    else { v.textContent = "全部正常，这台电脑可以用链接填写。请点“复制结果”发给质检。"; v.className = "verdict good"; }
+    const part = (k, name) => { const r = R[k]; return r ? `${name} ${r.text || LABEL[r.cls]}${r.short ? ` ${r.short}` : ""}` : ""; };
+    $("summary").textContent = [
+      "【复议链接网络测试】",
+      `${team || "未选团队"}｜${$("name").value.trim() || "未填名字"}｜`,
+      [part("page", "页面"), part("again", "再取"), part("cos", "腾讯云存储"), part("crypto", "加密"), part("store", "暂存")].filter(Boolean).join("｜"),
+      `｜${(R.browser && R.browser.detail) || "浏览器未知"}｜${stamp()}`,
+    ].join("");
+  }
+
+  async function timed(url, options, limitMs) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), limitMs);
+    const t0 = performance.now();
+    try {
+      await fetch(url, { ...options, signal: ctrl.signal });
+      return { ok: true, ms: Math.round(performance.now() - t0) };
+    } catch (error) {
+      return { ok: false, ms: Math.round(performance.now() - t0), why: error && error.name === "AbortError" ? "超时" : "连不上" };
+    } finally { clearTimeout(timer); }
+  }
+
+  async function cryptoCheck() {
+    if (!window.isSecureContext) return { cls: "bad", detail: "不是 https 打开的，浏览器不让加密" };
+    if (!(window.crypto && crypto.subtle)) return { cls: "bad", detail: "浏览器不支持加密" };
+    try {
+      const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const plain = "团队复议测试";
+      const enc = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(plain));
+      const dec = new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, enc));
+      return dec === plain ? { cls: "ok", detail: "能在浏览器里加密和解开" } : { cls: "bad", detail: "加密结果不对" };
+    } catch (error) { return { cls: "bad", detail: `加密出错：${error && error.name || "未知"}` }; }
+  }
+
+  function storeCheck() {
+    try {
+      const k = "qc-review-check";
+      localStorage.setItem(k, "1");
+      const okay = localStorage.getItem(k) === "1";
+      localStorage.removeItem(k);
+      return okay ? { cls: "ok", detail: "没交上去的改动能先存在这台电脑上" } : { cls: "bad", detail: "存不进去" };
+    } catch { return { cls: "slow", text: "不可用", detail: "浏览器禁止本机暂存（无痕模式常见）；能填，但断网时改动会丢" }; }
+  }
+
+  function browserCheck() {
+    const ua = navigator.userAgent;
+    const pick = (re, name) => { const m = ua.match(re); return m ? { name, major: Number(m[1].split(".")[0]) } : null; };
+    const b = pick(/Edg\/([\d.]+)/, "Edge") || pick(/QQBrowser\/([\d.]+)/, "QQ浏览器") || pick(/Firefox\/([\d.]+)/, "Firefox")
+      || pick(/Chrome\/([\d.]+)/, "Chrome") || pick(/Version\/([\d.]+).*Safari/, "Safari");
+    const shell = /wxwork/i.test(ua) ? "企业微信内置" : /Lark|Feishu/i.test(ua) ? "飞书内置" : /MicroMessenger/i.test(ua) ? "微信内置"
+      : /DingTalk/i.test(ua) ? "钉钉内置" : /360SE|360EE/i.test(ua) ? "360 浏览器" : "";
+    const name = b ? `${b.name} ${b.major}` : "未识别的浏览器";
+    const detail = shell ? `${shell}（${name}）` : name;
+    const old = b && ((b.name === "Chrome" || b.name === "Edge") ? b.major < 90 : b.name === "Firefox" ? b.major < 90 : b.name === "Safari" ? b.major < 14 : false);
+    return old ? { cls: "slow", text: "版本较旧", detail } : { cls: "ok", text: "已识别", detail };
+  }
+
+  async function run() {
+    if (running) return;
+    running = true;
+    ROWS.forEach(([k]) => { R[k] = { cls: "wait", detail: "" }; });
+    $("copied").textContent = "";
+    draw();
+    const local = location.protocol === "file:";
+    $("localWarn").hidden = !local;
+    // 1 打开这个页面：浏览器自己记的这次加载用时
+    const nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
+    const loadMs = nav ? Math.round(nav.responseEnd - nav.startTime) : 0;
+    R.page = local ? { cls: "slow", text: "本机文件", detail: "不是从 github.io 打开的" }
+      : loadMs > 0 ? { cls: grade(loadMs, 3000, 8000), detail: `用时 ${secs(loadMs)}`, short: secs(loadMs) } : { cls: "ok", detail: "已打开" };
+    R.browser = browserCheck();
+    R.store = storeCheck();
+    draw();
+    // 2 再取一次页面（不用缓存），看 github.io 稳不稳
+    if (!local) {
+      const again = await timed(`${location.href.split("#")[0].split("?")[0]}?t=${Date.now()}`, { cache: "no-store" }, 15000);
+      R.again = again.ok ? { cls: grade(again.ms, 3000, 8000), detail: `用时 ${secs(again.ms)}`, short: secs(again.ms) } : { cls: "bad", text: again.why, detail: `${secs(again.ms)} 后${again.why}` };
+    } else R.again = { cls: "slow", text: "本机文件", detail: "放到 GitHub Pages 后再测" };
+    draw();
+    // 3 腾讯云存储（广州）：只看连不连得上、多快（不读内容）
+    const cos = await timed(`${COS_URL}?t=${Date.now()}`, { mode: "no-cors", cache: "no-store" }, 10000);
+    R.cos = cos.ok ? { cls: grade(cos.ms, 1500, 5000), detail: `用时 ${secs(cos.ms)}`, short: secs(cos.ms) } : { cls: "bad", text: cos.why, detail: `${secs(cos.ms)} 后${cos.why}` };
+    draw();
+    // 4 浏览器加密
+    R.crypto = await cryptoCheck();
+    running = false;
+    draw();
+  }
+
+  $("team").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-t]");
+    if (!b) return;
+    team = b.dataset.t;
+    document.querySelectorAll("#team button").forEach((x) => x.classList.toggle("on", x === b));
+    draw();
+  });
+  $("name").addEventListener("input", draw);
+  $("rerun").addEventListener("click", run);
+  $("copy").addEventListener("click", async () => {
+    const text = $("summary").textContent;
+    let done = false;
+    try { await navigator.clipboard.writeText(text); done = true; } catch { /* 有的内置浏览器不让写剪贴板 */ }
+    if (!done) {
+      const range = document.createRange(); range.selectNodeContents($("summary"));
+      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      try { done = document.execCommand("copy"); } catch { done = false; }
+    }
+    $("copied").textContent = done ? (team ? "已复制，发给质检就行。" : "已复制。最好先选一下团队再复制。") : "复制不了，请手动选中上面这段文字复制，或截图发给质检。";
+  });
+  run();
+})();
+</script>
+</body>
+</html>
