@@ -81,6 +81,10 @@ td button, .qrow button, .tcard button, .member button { height:28px; padding:0 
 .tag.penalty, .tag.red { background:var(--red-soft); color:var(--red); }
 .tag.review { background:var(--blue-soft); color:var(--blue); }
 .tag.grey, .tag.masked, .tag.threshold { background:var(--grey-soft); color:var(--grey); }
+/* 能点的标签（名册里的人）：样子和标签一样，点中实心蓝 */
+button.tag { border:0; cursor:pointer; font:inherit; font-size:12px; font-weight:600; height:22px; padding:0 8px; }
+button.tag:hover:enabled { background:#dde6ef; color:var(--ink); border:0; }
+button.tag.on, button.tag.on:hover:enabled { background:var(--blue); color:#fff; }
 .list td.sel, .list th.selcol { width:40px; padding-right:0; text-align:center; vertical-align:middle; }
 .list input[type=checkbox] { width:16px; height:16px; padding:0; margin:0; cursor:pointer; vertical-align:middle; accent-color:var(--blue); } .list input[type=checkbox]:disabled { cursor:default; opacity:.3; }
 .bulkbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:8px 0 0; font-size:13px; } .bulkbar .n { font-weight:700; color:var(--navy); min-width:70px; }
@@ -97,7 +101,7 @@ td button, .qrow button, .tcard button, .member button { height:28px; padding:0 
 .stat>b { display:block; font-size:26px; line-height:1.25; color:var(--navy); font-variant-numeric:tabular-nums; }
 .stat>span { display:block; font-size:12px; font-weight:600; color:var(--grey); } .stat>small { display:block; font-size:12px; color:var(--muted); margin-top:2px; }
 .stat.active, .stat.active:hover:enabled { background:var(--blue); border-color:var(--blue); } .stat.active>b, .stat.active>span, .stat.active>small { color:#fff; }
-.stats.six { grid-template-columns:repeat(6,minmax(0,1fr)); }
+.stats.six { grid-template-columns:repeat(6,minmax(0,1fr)); } .stats.four { grid-template-columns:repeat(4,minmax(0,1fr)); }
 
 /* 表格 */
 .overflow { overflow:auto; } table { width:100%; border-collapse:collapse; font-size:13px; }
@@ -233,7 +237,7 @@ dialog.confirm ol { margin:0; padding-left:20px; } dialog.confirm li { margin:4p
 @media(max-width:1100px) { .grid2, .compare, .qlist { grid-template-columns:1fr; } .mgrid { grid-template-columns:repeat(3,minmax(0,1fr)); } .mrow { grid-template-columns:96px minmax(0,1fr); } .mrow .st, .mrow .rf { grid-column:2; } }
 @media(max-width:1500px) { .brand b { display:none; } .appbar-in { gap:14px; } .tab { padding:0 11px; } .prod button { padding:0 11px; } }
 @media(max-width:1280px) { .tab { padding:0 9px; } .appbar-right { gap:8px; } }
-@media(max-width:860px) { .appbar-in { height:auto; flex-wrap:wrap; padding:8px 12px; gap:8px; } .tabs { order:3; width:100%; flex:none; height:44px; } .tab { height:44px; } .stats, .stats.six { grid-template-columns:repeat(2,minmax(0,1fr)); } main { padding:16px 12px; } }
+@media(max-width:860px) { .appbar-in { height:auto; flex-wrap:wrap; padding:8px 12px; gap:8px; } .tabs { order:3; width:100%; flex:none; height:44px; } .tab { height:44px; } .stats, .stats.six, .stats.four { grid-template-columns:repeat(2,minmax(0,1fr)); } main { padding:16px 12px; } }
 @media(max-width:500px) { .panel { padding:14px; } .toolbar label, .toolbar input, .toolbar select { width:100%; min-width:0 !important; } .drawer-body, .drawer-head { padding:12px; } .detail-grid { grid-template-columns:105px minmax(0,1fr); } .hb { grid-template-columns:96px minmax(0,1fr) 96px; } }
 
 /* ---------- 正式版加的：登录的人、保存状态、能拖的上传框、下载链接、红字删除、真头像 ---------- */
@@ -273,6 +277,11 @@ img.ph { object-fit:cover; padding:0; } img.ph.sm { display:inline-block; }
   </div>
 </section>
 <main>
+<div class="view" id="vDesk" hidden>
+<div class="stats four" id="deskStats"></div>
+<section class="panel" id="deskPanel"></section>
+<div class="grid2"><section class="panel" id="deskTodoPanel"></section><section class="panel" id="deskRecentPanel"></section></div>
+</div>
 <div class="view" id="vWork">
 <div class="stats" id="stats"></div>
 <section class="panel" id="records">
@@ -644,8 +653,9 @@ const kindOf=c=>c.kind||'speech';
 const kindTag=k=>tag(KINDS[k],'k-'+k);
 const kTagsFor=c=>K_TAGS.filter(t=>kindOf(c)==='speech'||t!=='去掉变星仍够处罚').concat(S.extraK);
 const A_TAGS=['轻度命中过宽','中度处罚过严','R2 规则待调整','变星言论被计入','谐音没识别','广告欺诈应二审','阴阳挖苦边界','近期处罚后怎么处理'];
-const TEAMS=['审核组','第二组','其他'];
-const ROSTER=DATA.roster||{};const TEAM_OF={};Object.keys(ROSTER).forEach(t=>ROSTER[t].forEach(m=>{TEAM_OF[m.h]=t;}));
+/* 团队跟着名册走（12-16 名册能自己改：加团队、删团队），「其他」一定有、放最后；ROSTER / TEAM_OF / TEAMS 改名册时原地换内容 */
+const ROSTER=DATA.roster||{};if(!ROSTER['其他'])ROSTER['其他']=[];const TEAM_OF={};Object.keys(ROSTER).forEach(t=>ROSTER[t].forEach(m=>{TEAM_OF[m.h]=t;}));
+const TEAMS=Object.keys(ROSTER).filter(t=>t!=='其他').concat('其他');
 const REVIEWERS=DATA.reviewers||[];
 function side(cat){if(CAT_K.includes(cat))return 'k';if(CAT_A.includes(cat))return 'a';if(cat===STAR)return 'star';if(cat==='无异常')return 'ok';if(cat==='其他'||cat==='待定')return 'tbd';return 'x';}
 /* 12-15 夜：先定“应处理为”，客服和 AI 对不对都拿它比 */
@@ -705,16 +715,27 @@ async function pump(){
     else if(!r.ok)throw new Error(j.error||('出错了 '+r.status));
     else{SYNC.q.shift();SYNC.err='';if(it.onOk)it.onOk(j);}
   }catch(e){SYNC.err=(e&&e.message)||'网络不通';SYNC.busy=false;syncBadge();clearTimeout(SYNC.timer);SYNC.timer=setTimeout(pump,5000);return;}
-  SYNC.busy=false;syncBadge();if(SYNC.q.length)pump();}
+  SYNC.busy=false;syncBadge();if(SYNC.q.length)pump();else maybeReload();}
+/* 服务自动换了新版本（12-16）：没有没存的东西时页面自己刷新，期次、页面、筛选留着；
+   正在保存、详情开着、改了没存、抽检设置有草稿、正在开新一批，就等这些做完再刷（存完、关详情时再看一次） */
+const APPV=String((DATA.app||{}).version||'');let NEWV='';
+function unsavedWork(){const d=$('detail'),sc=$('sampConfirm');return !!(SYNC.q.length||SYNC.busy||(d&&d.open)||(sc&&sc.open)||sampDirty()||rosterDirty()||NB.busy||Object.values(S.draft).some(x=>x&&x.touched));}
+function maybeReload(){if(!NEWV||NEWV===APPV||CLOUD||typeof location==='undefined'||!location.reload||unsavedWork())return false;
+  try{sessionStorage.setItem('rq:keep',JSON.stringify({at:Date.now(),batch:S.batch,view:S.view,f:S.f,page:S.page,size:S.size}));}catch(e){}
+  location.reload();return true;}
+function newVersion(v){if(v&&APPV&&v!==APPV){NEWV=v;return maybeReload();}return false;}
 const persistUi=logText=>persist('/api/ui',{ui:{extraCats:S.extraCats,catDesc:Object.fromEntries(S.extraCats.map(k=>[k,CAT_DESC[k]||'新加的分类'])),extraK:S.extraK,extraA:S.extraA,preOn:S.preOn,teamName:S.teamName},log:logText||''});
 function applyChanges(j){let any=false;
   Object.entries(j.labels||{}).forEach(([id,l])=>{if(!(id in S.audit))return;if(l)S.labels[id]=labIn(l);else delete S.labels[id];any=true;});
   Object.entries(j.assign||{}).forEach(([id,w])=>{if(!(id in S.audit))return;S.assign[id]=w||'';any=true;});
   Object.entries(j.sent||{}).forEach(([k,v])=>{S.sent[k]=v||'';any=true;});
   Object.entries(j.audit||{}).forEach(([id,list])=>{if(id in S.audit){S.audit[id]=list;any=true;}});
+  /* 别的页面保存了名册：这边没在改名册就换上，团队重算 */
+  if(j.roster&&!rosterDirty()){applyRoster(j.roster,j.teamName);S.rd=null;renderAll();any=true;}
   if(j.rev>S.rev)S.rev=j.rev;return any;}
 async function poll(){if(SYNC.q.length||SYNC.busy||SYNC.login||typeof fetch==='undefined')return;
   try{const r=BACKEND?await BACKEND.changes(S.rev):await fetch('/api/changes?since='+S.rev,{credentials:'same-origin'});if(r.status===401){SYNC.login=true;syncBadge();return;}if(!r.ok)return;const j=await r.json();
+    if(newVersion(j.ver))return;
     if(SYNC.q.length||!(j.rev>S.rev))return;const open=$('detail').open?S.cur:null;
     if(applyChanges(j)){afterLabels();if(open&&(j.labels||{})[open]!==undefined)flash('别人刚改了这条，下面是最新的；你没保存的改动还在',true);}}catch(e){}}
 if(typeof setInterval==='function'&&typeof fetch!=='undefined')setInterval(poll,20000);
@@ -722,6 +743,8 @@ const batchCases=()=>DATA.cases.filter(c=>c.p===S.batch);
 const B=()=>DATA.batches.find(b=>b.key===S.batch);
 const isNew=()=>S.batch==='new';
 const isLead=()=>!!ME.admin;
+/* 分给别人的单：同事只能看、不能存（只有分到的人和负责人能改），免得两个人标同一条 */
+const lockedBy=c=>{const w=S.assign[c.id]||'';return !isLead()&&w&&w!==S.me?w:'';};
 const tn=t=>S.teamName[t]||t;
 function status(c){const l=S.labels[c.id];if(!l)return 'todo';return l.cat==='待定'?'undecided':'done';}
 const ST={todo:['未标',''],undecided:['待定','warn'],done:['已标','normal']};
@@ -786,16 +809,16 @@ function renderHero(){
 function switchProd(g){if(prod()===g)return;S.lastBatch[prod()]=S.batch;S.batch=S.lastBatch[g]||DATA.batches.find(b=>prodOf(b.key)===g).key;resetFilters();S.page=1;if(!viewOk(S.view))S.view='work';renderAll();}
 function resetFilters(){S.f={q:'',kind:'',layer:'',act:'',st:'',team:'',h:'',asg:isLead()?'':S.me};S.sel.clear();}
 function renderStats(){
-  const box=clear($('stats'));const cs=batchCases();const b=B();const bbm=isBB();box.className='stats'+(bbm?' six':'');
+  const box=clear($('stats'));const all=batchCases();const mineOnly=!isLead();const cs=mineOnly?all.filter(c=>S.assign[c.id]===S.me):all;const b=B();const bbm=isBB();box.className='stats'+(bbm?' six':'');
   const n={all:cs.length,todo:0,undecided:0,done:0};cs.forEach(c=>n[status(c)]++);
   const split=list=>{const s=list.filter(c=>c.same).length;return s?'差异 '+(list.length-s)+' · 一致 '+s:'';};
-  const full=b.empty?'还没有开过':bbm?'占处理 '+pct1(cs.length,b.summary.valid)+' · '+kindsTxt(cs):b.key==='new'?'全批 '+fmt(b.rows)+' 条':(split(cs)||'只有和 AI 不一致的');
-  const un=cs.filter(c=>!S.assign[c.id]).length;const st=sampleStats(cs);
+  const full=b.empty?'还没有开过':mineOnly?'这期抽检共 '+fmt(all.length)+' 条':bbm?'占处理 '+pct1(cs.length,b.summary.valid)+' · '+kindsTxt(cs):b.key==='new'?'全批 '+fmt(b.rows)+' 条':(split(cs)||'只有和 AI 不一致的');
+  const un=all.filter(c=>!S.assign[c.id]).length;const st=sampleStats(cs);
   const pick=k=>()=>{S.f.st=k;$('fSt').value=k;S.page=1;renderRecords();renderStats();renderAssign();};
   const flip=k=>()=>{S.f.st=S.f.st===k?'':k;$('fSt').value=S.f.st;S.page=1;renderRecords();renderStats();renderAssign();};
-  [['','抽检',n.all,full],['todo','未标',n.todo,split(cs.filter(c=>status(c)==='todo'))],['undecided','待定',n.undecided,''],['done','已标',n.done,split(cs.filter(c=>status(c)==='done'))]].forEach(([k,t,v,s])=>{
+  [['',mineOnly?'分给我的':'抽检',n.all,full],['todo','未标',n.todo,split(cs.filter(c=>status(c)==='todo'))],['undecided','待定',n.undecided,''],['done','已标',n.done,split(cs.filter(c=>status(c)==='done'))]].forEach(([k,t,v,s])=>{
     box.append(h('button',{type:'button',class:'stat'+(k&&S.f.st===k?' active':''),onclick:pick(k)},h('b',null,fmt(v)),h('span',null,t,k===''?mk('改动',true):null),s?h('small',null,s):null));});
-  box.append(h('button',{type:'button',class:'stat'+(S.f.asg==='none'?' active':''),onclick:()=>{S.f.asg=S.f.asg==='none'?'':'none';$('fAsg').value=S.f.asg;S.page=1;renderRecords();renderStats();renderAssign();}},h('b',null,fmt(un)),h('span',null,'未分配',mk('新增')),un<cs.length?h('small',null,'已分 '+(cs.length-un)+' 条'):null));
+  box.append(h('button',{type:'button',class:'stat'+(S.f.asg==='none'?' active':''),onclick:()=>{S.f.asg=S.f.asg==='none'?'':'none';$('fAsg').value=S.f.asg;S.page=1;renderRecords();renderStats();renderAssign();}},h('b',null,fmt(un)),h('span',null,'未分配',mk('新增')),un<all.length?h('small',null,mineOnly?'没人领，谁标就归谁':'已分 '+(all.length-un)+' 条'):null));
   box.append(h('button',{type:'button',class:'stat'+(S.f.st==='k'?' active':''),onclick:flip('k')},h('b',null,st.lab?fmt(st.k):'—'),h('span',null,'客服需调整',mk('改动',true)),h('small',null,st.done?'占已质检 '+pct1(st.k,st.done)+' · '+st.people+' 人':'暂未质检')));
   if(!bbm)box.append(h('button',{type:'button',class:'stat'+(S.f.st==='a'?' active':''),onclick:flip('a')},h('b',null,st.lab?fmt(st.a):'—'),h('span',null,'AI 需调整',mk('新增')),h('small',null,st.done?'占已质检 '+pct1(st.a,st.done):'暂未质检')));
   renderNav();
@@ -880,7 +903,7 @@ function renderRecords(){
   const body=clear($('caseBody'));const bbm=isBB();$('thAi').hidden=bbm;
   rows.slice(start,start+S.size).forEach(c=>{const l=S.labels[c.id];const x=c.x||'';const em=evMasked(c);
     body.append(h('tr',{class:S.sel.has(c.id)?'on':null},
-      h('td',{class:'sel'},h('input',{type:'checkbox',class:'rowsel','aria-label':'勾选样本 #'+c.seq,disabled:status(c)!=='todo',checked:S.sel.has(c.id),onchange:e=>{if(e.target.checked)S.sel.add(c.id);else S.sel.delete(c.id);renderRecords();}})),
+      h('td',{class:'sel'},h('input',{type:'checkbox',class:'rowsel','aria-label':'勾选样本 #'+c.seq,disabled:status(c)!=='todo'||!!lockedBy(c),checked:S.sel.has(c.id),onchange:e=>{if(e.target.checked)S.sel.add(c.id);else S.sel.delete(c.id);renderRecords();}})),
       h('td',null,h('div',null,c.rid),h('div',{class:'muted small'},'UID '+c.uid+' · '+(c.same?'一致样本':'样本')+' #'+c.seq),h('div',{class:'muted small'},'举报 '+(c.rt||'—')+' · '+amtShort(c))),
       h('td',null,c.h?h('div',null,h('b',null,c.h),h('div',{class:'muted small'},tn(c.team)),h('div',{class:'muted small'},'处理 '+(c.ht||'—'))):h('span',{class:'muted small'},'导出没带')),
       h('td',{class:'preview'},bbm&&kindOf(c)==='nick'?[kindTag('nick'),' ',h('b',null,c.nick||x)]:bbm&&kindOf(c)==='avatar'?h('span',{class:'tagline'},kindTag('avatar'),c.avatar?h('img',{class:'ph sm',src:c.avatar,alt:'头像',loading:'lazy',referrerpolicy:'no-referrer'}):h('span',{class:'ph sm','aria-label':'没有头像地址'},'无图')):[bbm?kindTag('speech'):null,bbm?' ':null,x.length>120?x.slice(0,120)+'…':x]),
@@ -888,11 +911,11 @@ function renderRecords(){
       bbm?null:h('td',null,actTag(c.aiAct,c.aiRaw),h('div',{class:'muted small',style:'margin-top:4px'},c.pre.layer),h('div',{class:'muted small'},(c.ai.grade||'—')+(c.ai.count!=null?' · '+c.ai.count+' 条表达':'')+' · '+(c.ai.rules||[]).map(r=>r.id).join('、')),em?h('div',{class:'small',style:'color:#d64545'},'AI 引用里 '+em+' 句变星'):null),
       h('td',null,S.assign[c.id]?h('span',null,S.assign[c.id]):h('span',{class:'muted'},'未分配')),
       h('td',null,stTag(c),l?[h('div',{class:'small',style:'margin-top:4px'},l.cat),h('div',{class:'muted small'},vText(c))]:(preCat(c)?h('div',{class:'muted small',style:'margin-top:4px'},'预判：'+preCat(c)):null)),
-      h('td',null,h('div',{class:'acts'},h('button',{type:'button',onclick:()=>openDetail(c.id)},status(c)==='todo'?'标注':'查看'),status(c)==='todo'?h('button',{type:'button',class:'okbtn',title:'应处理为 = 客服的处理',onclick:()=>markNormal([c.id])},'正常'):null)))); });
+      h('td',null,h('div',{class:'acts'},h('button',{type:'button',onclick:()=>openDetail(c.id)},status(c)==='todo'&&!lockedBy(c)?'标注':'查看'),status(c)==='todo'&&!lockedBy(c)?h('button',{type:'button',class:'okbtn',title:'应处理为 = 客服的处理',onclick:()=>markNormal([c.id])},'正常'):null)))); });
   if(!rows.length)body.append(h('tr',null,h('td',{colspan:bbm?8:9,class:'muted'},'没有匹配记录，可重置筛选。')));
   $('range').textContent=rows.length?'第 '+(start+1)+'–'+Math.min(start+S.size,rows.length)+' 条 / 共 '+rows.length+' 条':'共 0 条';
   $('page').textContent=S.page+' / '+pages;$('prev').disabled=S.page===1;$('next').disabled=S.page===pages;$('jump').max=pages;
-  const pr=rows.slice(start,start+S.size).filter(c=>status(c)==='todo');$('selAll').checked=pr.length>0&&pr.every(c=>S.sel.has(c.id));$('selAll').disabled=!pr.length;
+  const pr=rows.slice(start,start+S.size).filter(c=>status(c)==='todo'&&!lockedBy(c));$('selAll').checked=pr.length>0&&pr.every(c=>S.sel.has(c.id));$('selAll').disabled=!pr.length;
   renderBulk();
 }
 /* 12-16（四）外面直接标正常：勾了哪几条、一键标；10 秒内能撤销 */
@@ -901,9 +924,9 @@ function renderBulk(){const box=$('bulkBar');if(!box)return;clear(box);const vis
   const n=S.sel.size;const fresh=S.bulkAt&&Date.now()-S.bulkAt<10000;
   box.append(...[h('span',{class:'n'},'已选 '+n+' 条'),h('button',{type:'button',id:'bulkOk',disabled:!n,title:'应处理为 = 客服的处理',onclick:()=>markNormal([...S.sel])},'标记正常'),h('button',{type:'button',id:'bulkClear',disabled:!n,onclick:()=>{S.sel.clear();renderRecords();}},'取消勾选'),
     fresh&&S.bulkMsg?h('span',{class:'asg-msg',id:'bulkMsg'},S.bulkMsg):null,fresh&&S.undo?h('button',{type:'button',id:'bulkUndo',onclick:undoNormal},'撤销'):null,mk('新增：外面直接标正常',false)].filter(Boolean));}
-function afterLabels(){renderHero();renderStats();renderGroups();renderQc();renderProb();renderQcHist();renderRecords();renderAssign();renderResults();renderHistory();renderFb();}
+function afterLabels(){renderDesk();renderHero();renderStats();renderGroups();renderQc();renderProb();renderQcHist();renderRecords();renderAssign();renderResults();renderHistory();renderFb();}
 function markNormal(ids){const done=[],prev={};let skip=0;
-  ids.forEach(id=>{const c=DATA.cases.find(x=>x.id===id);if(!c)return;if(S.labels[id]){skip++;return;}const X=c.huAct;const cat=isBBc(c)?'客服对':(catFromShould(c,X)||'无异常');const v=verdicts(c,cat,X);
+  ids.forEach(id=>{const c=DATA.cases.find(x=>x.id===id);if(!c)return;if(S.labels[id]||lockedBy(c)){skip++;return;}const X=c.huAct;const cat=isBBc(c)?'客服对':(catFromShould(c,X)||'无异常');const v=verdicts(c,cat,X);
     prev[id]={assign:S.assign[id]};S.labels[id]={cat,notes:'',by:S.me,at:now(),how:'标记正常',should:X,k:[],a:[],derived:false};if(!S.assign[id]&&!isLead())S.assign[id]=S.me;
     S.audit[id].push({at:now(),by:S.me,text:'标记正常：'+cat+'；应处理为 '+X+'；客服 '+v.k+(isBBc(c)?'':' · AI '+v.a)});delete S.draft[id];done.push(id);});
   ids.forEach(id=>S.sel.delete(id));S.undo=done.length?{ids:done,prev}:null;S.bulkAt=Date.now();S.bulkMsg='已标记正常 '+done.length+' 条'+(skip?'，已标的 '+skip+' 条没动':'');
@@ -925,7 +948,7 @@ function renderAssign(){
   S.lastMsg='';
 }
 function asgMsg(t){const m=$('asgMsg');if(m)m.textContent=t;}
-function afterAssign(){renderStats();renderRecords();renderAssign();}
+function afterAssign(){renderDesk();renderStats();renderRecords();renderAssign();}
 function doAssign(){
   const who=S.asg.who.slice();const per=parseInt(S.asg.per,10);
   if(!who.length){asgMsg('先选同事');return;}if(!(per>0)){asgMsg('填每人几条');return;}
@@ -1018,12 +1041,11 @@ function renderAdmin(){
     ['一致样本','同一份导出','开新一批时和差异样本一起抽，差异 : 一致按抽检设置',[can(),' 11-24～11-29 那 200 条是 18885 抽的']],
     ['团队（CD / YT）','设置里的团队名册','负责人维护，新出现的处理人先归「其他」',[tag('要你给名单','warn'),' 质检中心的 CD 名单只对上 '+((rc.CD||{}).people||0)+' 人（处理量 '+share(rc.CD)+'），YT 对上 '+((rc.YT||{}).people||0)+' 人（'+share(rc.YT)+'）；处理量 50 条以上的 '+(rc.top||0)+' 人里 '+(rc.topNone||0)+' 人三份名单都没有。现在的“审核组 / 第二组”是按排班表和 FZ 名单猜的']],
     ['应处理为、分类、客服问题、AI 问题、说明','同事标注','标注时',[can(),' 上期的应处理为和问题是按备注整理的']],
-    ['已发给团队','负责人点「标记已发送」','发群后',[can(),' 团队确认 / 有异议要接团队复议链接']],
-    ['新版 AI 试跑','AI 那边给的离线重放导出','出新版本时',[tag('看 AI 那边给不给','grey'),' 没有处理人和 GM 原聊天']]];
+    ['已发给团队','负责人点「标记已发送」','发群后',[can(),' 团队确认 / 有异议要接团队复议链接']]];
   b5.append(h('div',{class:'overflow'},h('table',null,h('thead',null,h('tr',null,h('th',null,'页面上的'),h('th',null,'从哪来'),h('th',null,'正式版怎么取'),h('th',null,'现在'))),h('tbody',null,srcRows.map(x=>h('tr',null,h('td',null,x[0]),h('td',null,x[1]),h('td',null,x[2]),h('td',null,x[3])))))));
   const mt=rosterModule();
   const [m2,b2]=module('分类',false,mk('改动',true));m2.id='catsModule';
-  const allc=DATA.cases;const usage=k=>allc.filter(c=>labOf(c)&&labOf(c).cat===k).length;const preMap={'无异常':'充值达到二审门槛','AI上下文缺失':'客服按企微举报处理 · AI 上下文为空'};
+  const allc=DATA.cases;const usage=k=>allc.filter(c=>labOf(c)&&labOf(c).cat===k).length;const preMap={'无异常':'充值达到二审门槛'};/* 「客服按企微举报处理 → AI上下文缺失」只对新版 AI 试跑那批起作用，12-16 一起去掉 */
   const reopen=()=>{renderAdmin();const m=$('catsModule');if(m)m.open=true;};
   const delBtn=(arr,v,what)=>h('button',{type:'button',class:'danger-text',title:'只有还没用过的能删',onclick:()=>{const i=arr.indexOf(v);if(i<0)return;arr.splice(i,1);persistUi('删掉'+what+'：'+v);reopen();}},'删除');
   b2.append(h('div',{class:'overflow'},h('table',null,h('thead',null,h('tr',null,h('th',null,'分类'),h('th',null,'说明'),h('th',{class:'num'},'已用'),h('th',null,'系统预判对应'),h('th',null,''))),h('tbody',null,allCats().map(n=>h('tr',null,h('td',null,n),h('td',null,CAT_DESC[n]||'新加的分类'),h('td',{class:'num'},fmt(usage(n))),h('td',null,preMap[n]||'—'),h('td',{style:'white-space:nowrap'},S.extraCats.includes(n)&&!usage(n)?delBtn(S.extraCats,n,'分类'):null)))))));
@@ -1036,7 +1058,8 @@ function renderAdmin(){
   b2.append(h('h3',{class:'space'},'AI 问题（AI 不对时出现）'),h('div',{class:'tagline'},A_TAGS.map(k=>tagChip(k,'a')).concat(S.extraA.map(k=>tagChip(k,'a',S.extraA,'AI 问题')))),addTag(S.extraA,A_TAGS,'新加 AI 问题','AI 问题'),h('p',{class:'muted small'},'11-24～11-29 的数是按备注整理出来的'));
   const [m3,b3]=module('预判规则',false,mk('新增'));m3.id='rulesModule';
   const e=ck.ershen||{},st=ck.star||{},fb=ck.newFb||{};
-  const rules=[['ershen','充值达到二审门槛（旧版）','预选「无异常」','11-24～11-29 '+(e.ershen_total||0)+' 条里 '+(e.ershen_agree||0)+' 条同事标了无异常'],['star','AI 引用的句子当时变星','只提示，不预选','有这个提示的已标 '+(st.flagged_labeled||0)+' 条里 '+(st.agree||0)+' 条是变星；变星 '+(st.star_total||0)+' 条里 '+(st.caught||st.agree||0)+' 条能提示出来'],['kqstar','客服贴的句子里有变星（旧版）','只提示','11-24～11-29 '+(ck.kqStar||0)+' 条'],['aiafter','AI 检测晚于客服处理（旧版）','只提示','11-24～11-29 '+(ck.aiAfter||0)+' 条'],['qiwei','客服按企微举报处理（新版）','预选「AI上下文缺失」','新版 AI 试跑 '+(((nb||{}).flags||{})['客服按企微举报处理，材料不在检测窗口']||0)+' 条'],['quotes','客服贴了原句（新版）','提示这些句子在不在检测窗口、AI 引用了没有','新版 AI 试跑 '+(fb.quotes||0)+' 条'],['threshold','检出违规但未达门槛（新版）','标出是规则层，分类由人定','新版 AI 试跑 '+(((nb||{}).groups||{}).threshold||0)+' 条']];
+  const rules=[['ershen','充值达到二审门槛（旧版）','预选「无异常」','11-24～11-29 '+(e.ershen_total||0)+' 条里 '+(e.ershen_agree||0)+' 条同事标了无异常'],['star','AI 引用的句子当时变星','只提示，不预选','有这个提示的已标 '+(st.flagged_labeled||0)+' 条里 '+(st.agree||0)+' 条是变星；变星 '+(st.star_total||0)+' 条里 '+(st.caught||st.agree||0)+' 条能提示出来'],['kqstar','客服贴的句子里有变星（旧版）','只提示','11-24～11-29 '+(ck.kqStar||0)+' 条'],['aiafter','AI 检测晚于客服处理（旧版）','只提示','11-24～11-29 '+(ck.aiAfter||0)+' 条']];
+  /* 12-16 去掉新版 AI 试跑那批以后，只对那批起作用的三条（企微举报 / 客服贴了原句 / 未达门槛）也不列了 */
   b3.append(h('div',{class:'overflow'},h('table',null,h('thead',null,h('tr',null,h('th',null,'认什么'),h('th',null,'怎么用'),h('th',null,'拿真实数据核对'),h('th',null,'启用'))),h('tbody',null,rules.map(([k,a,b4,c4])=>h('tr',null,h('td',null,a),h('td',null,b4),h('td',null,c4),h('td',null,h('button',{type:'button',class:'switch '+(S.preOn[k]?'on':'off'),onclick:()=>{S.preOn[k]=!S.preOn[k];persistUi((S.preOn[k]?'打开':'关掉')+'预判：'+a);renderAdmin();const m=$('rulesModule');if(m)m.open=true;renderRecords();}},S.preOn[k]?'开':'关'))))))));
   const m4=membersModule();
   p.append(...[m1,cloudModule(),m5,mt,m2,m3,m4].filter(Boolean));
@@ -1111,10 +1134,81 @@ function cloudModule(){
   b.append(h('details',{class:'plain'},h('summary',null,'发群的文字'),ta));
   return m;}
 /* 团队名册、成员两块两个产品共用（同一拨人两个产品都处理） */
+/* ---------- 团队名册（12-16 改成负责人自己改）：点一个人 → 下面出其他团队的按钮，点一下挪过去；新加团队、删除团队（人回到其他，10 秒内能撤销）；
+   手动加人（还没出现过的新人）；改团队名。都先进草稿，点「保存名册」才生效，离开设置页先问「确定修改？」，记修改记录；
+   看板、团队反馈、客服表都按新名册重算（导进来的两期也一样）。两个产品共用一份。云上页面只能看 ---------- */
+const cloneR=r=>JSON.parse(JSON.stringify(r));
+const rdTeams=d=>Object.keys(d.roster).filter(t=>t!=='其他').concat('其他');
+function rosterNow(){return {roster:cloneR(ROSTER),names:Object.fromEntries(Object.keys(ROSTER).map(k=>[k,tn(k)]))};}
+function rdTeamOf(d){const m={};Object.keys(d.roster).forEach(t=>(d.roster[t]||[]).forEach(x=>{m[x.h]=t;}));return m;}
+function allHandlers(){const s=new Set();DATA.cases.forEach(c=>{if(c.h&&c.h!=='（未记录）')s.add(c.h);});DATA.batches.forEach(b=>Object.keys(b.handlers||{}).forEach(x=>{if(x&&x!=='（未记录）')s.add(x);}));Object.keys(ROSTER).forEach(t=>ROSTER[t].forEach(m=>s.add(m.h)));return s;}
+/* 比较用：团队（含名字）+ 每个人实际在哪个团队（不在名册里的算其他） */
+function rdMap(d){const tm=rdTeamOf(d);return [...new Set([...allHandlers(),...Object.keys(tm)])].sort().map(x=>[x,tm[x]||'其他']);}
+const rosterCanon=d=>JSON.stringify([rdTeams(d).map(t=>[t,d.names[t]||t]),rdMap(d)]);
+const rosterDirty=()=>!!S.rd&&rosterCanon(S.rd)!==rosterCanon(rosterNow());
+function rosterDiffs(){if(!S.rd)return [];const a=rosterNow(),b=S.rd,out=[];const nm=(d,t)=>d.roster[t]?(d.names[t]||t):'其他';const gone=new Set();
+  rdTeams(b).forEach(t=>{if(!a.roster[t])out.push('新加团队「'+nm(b,t)+'」');});
+  rdTeams(a).forEach(t=>{if(!b.roster[t]){gone.add(t);out.push('删除团队「'+nm(a,t)+'」'+((a.roster[t]||[]).length?'（'+a.roster[t].length+' 人回到其他）':''));}else if((a.names[t]||t)!==(b.names[t]||t))out.push('团队名「'+(a.names[t]||t)+'」改成「'+(b.names[t]||t)+'」');});
+  const ma=new Map(rdMap(a)),known=allHandlers();
+  rdMap(b).forEach(([x,g])=>{const f=ma.get(x)||'其他';if(f===g||(gone.has(f)&&g==='其他'))return;out.push(known.has(x)?x+'：'+nm(a,f)+' → '+nm(b,g):'加人「'+x+'」到「'+nm(b,g)+'」');});
+  return out;}
+function memOf(d,t){const list=(d.roster[t]||[]).map(m=>({h:m.h,n:(m.n1||0)+(m.n2||0)}));if(t==='其他'){const tm=rdTeamOf(d);allHandlers().forEach(x=>{if(!tm[x])list.push({h:x,n:0});});}return list.sort((a,b)=>b.n-a.n||a.h.localeCompare(b.h,'zh'));}
+function rdTake(d,x){let ent=null;Object.keys(d.roster).forEach(t=>{const i=(d.roster[t]||[]).findIndex(m=>m.h===x);if(i>=0){ent=d.roster[t][i];d.roster[t].splice(i,1);}});return ent||{h:x,n1:0,n2:0};}
+function rdMove(d,x,to){const ent=rdTake(d,x);(d.roster[to]=d.roster[to]||[]).push(ent);}
+function rdAddTeam(d,name){name=String(name||'').trim();if(!name){S.rdMsg='先写团队名';return;}if(rdTeams(d).some(t=>(d.names[t]||t)===name)){S.rdMsg='已经有「'+name+'」了';return;}
+  const k='T'+Date.now().toString(36)+Math.floor(Math.random()*90+10);const r={};rdTeams(d).filter(t=>t!=='其他').forEach(t=>{r[t]=d.roster[t];});r[k]=[];r['其他']=d.roster['其他']||[];d.roster=r;d.names[k]=name;S.rdMsg='';}
+function rdDelTeam(d,t){if(t==='其他')return;const before=cloneR(d),name=d.names[t]||t,n=(d.roster[t]||[]).length;d.roster['其他']=(d.roster['其他']||[]).concat(d.roster[t]||[]);delete d.roster[t];delete d.names[t];
+  clearTimeout(S.rdUndoT);S.rdUndo={before,text:'已删除「'+name+'」'+(n?'，'+n+' 人回到其他':'')};S.rdUndoT=setTimeout(()=>{S.rdUndo=null;rerenderRoster();},10000);}
+function rdAddPerson(d,x){x=String(x||'').trim();if(!x){S.rdMsg='先写处理人名字';return;}if(!rdTeamOf(d)[x]&&!allHandlers().has(x))(d.roster['其他']=d.roster['其他']||[]).push({h:x,n1:0,n2:0});S.rdSel=x;S.rdQ='';S.rdMsg='';}
+function rdEdit(fn){if(!S.rd)S.rd=rosterNow();S.rdMsg='';fn(S.rd);rerenderRoster();}
+function rdReset(){S.rd=null;S.rdSel='';S.rdUndo=null;S.rdMsg='';clearTimeout(S.rdUndoT);}
+function rerenderRoster(){renderAdmin();const m=$('rosterModule');if(m)m.open=true;}
+/* 换成新名册：原地换 ROSTER / TEAM_OF / TEAMS，团队名，每条样本的团队 */
+function applyRoster(r,names){Object.keys(ROSTER).forEach(k=>{delete ROSTER[k];});Object.keys(r||{}).forEach(k=>{ROSTER[k]=(r[k]||[]).map(m=>({h:m.h,n1:m.n1||0,n2:m.n2||0}));});if(!ROSTER['其他'])ROSTER['其他']=[];
+  Object.keys(TEAM_OF).forEach(k=>{delete TEAM_OF[k];});Object.keys(ROSTER).forEach(t=>ROSTER[t].forEach(m=>{TEAM_OF[m.h]=t;}));
+  TEAMS.length=0;Object.keys(ROSTER).filter(t=>t!=='其他').forEach(t=>TEAMS.push(t));TEAMS.push('其他');
+  if(names)Object.keys(names).forEach(k=>{if(k in ROSTER)S.teamName[k]=names[k];});
+  DATA.cases.forEach(c=>{c.team=TEAM_OF[c.h]||'其他';});
+  if(S.fbTeam&&!TEAMS.includes(S.fbTeam))S.fbTeam=TEAMS[0];if(S.f.team&&!TEAMS.includes(S.f.team))S.f.team='';if(S.qc&&S.qc.team&&!TEAMS.includes(S.qc.team))S.qc.team='';}
+function rosterSave(){if(!rosterDirty()){rdReset();rerenderRoster();return;}const d=S.rd,log=rosterDiffs();
+  applyRoster(d.roster,d.names);rdReset();
+  persist('/api/roster',{roster:ROSTER,teamName:Object.fromEntries(TEAMS.map(t=>[t,tn(t)])),log:'团队名册：'+log.join('；')});
+  S.rdMsg='名册已保存（'+log.length+' 处）';renderAll();const m=$('rosterModule');if(m)m.open=true;}
 function rosterModule(){
   const [mt,bt]=module('团队名册',false,mk('新增',false));mt.id='rosterModule';
-  const tbR=h('tbody');TEAMS.forEach(t=>{const inp=h('input',{type:'text',value:tn(t),style:'width:120px'});inp.addEventListener('change',e=>{const old=tn(t);S.teamName[t]=e.target.value.trim()||t;if(old!==S.teamName[t])persistUi('团队名 '+old+' 改成 '+S.teamName[t]);renderAll();const m=$('rosterModule');if(m)m.open=true;});const mem=ROSTER[t]||[];const shown=t==='其他'?mem.filter(m=>m.n1+m.n2>0).slice(0,12):mem;tbR.append(h('tr',null,h('td',null,inp),h('td',null,h('div',{class:'tagline'},shown.map(m=>tag(m.h+' · '+fmt(m.n1+m.n2))),t==='其他'&&mem.length>shown.length?h('span',{class:'muted'},'等 '+mem.length+' 人'):null)),h('td',{class:'muted small'},(DATA.teamsNote||{})[t]||'')));});
-  bt.append(h('div',{class:'overflow'},h('table',null,h('thead',null,h('tr',null,h('th',null,'团队名（可改）'),h('th',null,'成员（冬日两期处理量）'),h('th',null,'来源'))),tbR)),h('p',{class:'muted small space'},'两个产品共用一份名册；新出现的处理人先归「其他」，提示负责人归队'));
+  const edit=!CLOUD;const d=S.rd||rosterNow();const tm=rdTeamOf(d);
+  const label=m=>m.h+(m.n?' · '+fmt(m.n):'');
+  const chip=m=>edit?h('button',{type:'button',class:'tag'+(S.rdSel===m.h?' on':''),onclick:()=>{S.rdSel=S.rdSel===m.h?'':m.h;rerenderRoster();}},label(m)):tag(label(m));
+  const tbR=h('tbody');
+  rdTeams(d).forEach(t=>{
+    const name=d.names[t]||t;
+    const inp=h('input',{type:'text',value:name,style:'width:120px','aria-label':'团队名',disabled:!edit});
+    inp.addEventListener('change',e=>{const v=e.target.value.trim();rdEdit(dd=>{dd.names[t]=v||name;});});
+    const mem=memOf(d,t);let cell;
+    if(t==='其他'){
+      /* 其他人多：默认列处理量最大的 12 个，找人框里输名字列出所有对得上的 */
+      const box=h('span',{class:'tagline',id:'rosterOther'});
+      const fill=()=>{clear(box);const q=(S.rdQ||'').trim();const list=q?mem.filter(m=>m.h.includes(q)).slice(0,60):mem.filter(m=>m.n>0).slice(0,12);list.forEach(m=>box.append(chip(m)));const more=q?mem.filter(m=>m.h.includes(q)).length-list.length:mem.length-list.length;if(more>0)box.append(h('span',{class:'muted'},(q?'还有 ':'等 ')+more+' 人'));if(q&&!list.length)box.append(h('span',{class:'muted'},'没找到'));};
+      const qi=h('input',{type:'search',placeholder:'找人',value:S.rdQ||'',style:'width:110px',id:'rosterFind','aria-label':'在其他里找人'});
+      qi.addEventListener('input',e=>{S.rdQ=e.target.value;fill();});
+      fill();cell=h('div',{class:'tagline'},edit?qi:null,box);
+    }else cell=h('div',{class:'tagline'},mem.length?mem.map(chip):h('span',{class:'muted'},'还没有人，点一个人挪进来'));
+    tbR.append(h('tr',null,h('td',null,inp),h('td',null,cell),h('td',{class:'muted small'},(DATA.teamsNote||{})[t]||(d.roster[t]&&!ROSTER[t]?'新加的':'')),
+      h('td',null,edit&&t!=='其他'?h('button',{type:'button',class:'danger-text',onclick:()=>rdEdit(dd=>rdDelTeam(dd,t))},'删除'):null)));
+  });
+  bt.append(h('div',{class:'overflow'},h('table',{id:'rosterTable'},h('thead',null,h('tr',null,h('th',null,'团队名'),h('th',null,'成员（冬日两期处理量）'),h('th',null,'来源'),h('th',null,''))),tbR)));
+  if(!edit){bt.append(h('p',{class:'muted small space'},pcOnly('改名册')));return mt;}
+  if(S.rdSel){const cur=tm[S.rdSel]||'其他';
+    bt.append(h('div',{class:'form-row space',id:'rosterMove'},h('b',null,S.rdSel),h('span',{class:'muted'},'现在在「'+(d.names[cur]||cur)+'」，挪到'),
+      rdTeams(d).filter(t=>t!==cur).map(t=>h('button',{type:'button',onclick:()=>{const x=S.rdSel;S.rdSel='';rdEdit(dd=>rdMove(dd,x,t));}},d.names[t]||t)),
+      h('button',{type:'button',onclick:()=>{S.rdSel='';rerenderRoster();}},'取消')));}
+  if(S.rdUndo)bt.append(h('div',{class:'form-row space'},h('span',null,S.rdUndo.text),h('button',{type:'button',id:'rosterUndo',onclick:()=>{S.rd=S.rdUndo.before;S.rdUndo=null;clearTimeout(S.rdUndoT);rerenderRoster();}},'撤销')));
+  const ti=h('input',{type:'text',placeholder:'新团队名',style:'width:140px',id:'rosterNewTeam','aria-label':'新团队名'}),pi=h('input',{type:'text',placeholder:'处理人名字',style:'width:140px',id:'rosterNewPerson','aria-label':'处理人名字'});
+  bt.append(h('div',{class:'form-row space'},ti,h('button',{type:'button',id:'rosterAddTeam',onclick:()=>rdEdit(dd=>rdAddTeam(dd,ti.value))},'新加团队'),pi,h('button',{type:'button',id:'rosterAddPerson',onclick:()=>rdEdit(dd=>rdAddPerson(dd,pi.value))},'加人')));
+  const dirty=rosterDirty();
+  if(dirty)bt.append(h('div',{class:'form-row space'},h('button',{type:'button',class:'primary',id:'rosterSave',onclick:rosterSave},'保存名册'),h('button',{type:'button',id:'rosterDrop',onclick:()=>{rdReset();rerenderRoster();}},'放弃修改'),h('span',{class:'muted small'},'改了 '+rosterDiffs().length+' 处，还没保存')));
+  if(S.rdMsg)bt.append(h('p',{class:'muted small space',id:'rosterMsg'},S.rdMsg));
+  bt.append(h('p',{class:'muted small space'},'两个产品共用一份名册；新出现的处理人先归「其他」'));
   return mt;
 }
 /* 成员：统一登录进来过的人；负责人可以把人改成负责人 / 同事，或者停用 */
@@ -1159,17 +1253,52 @@ function renderAdminBB(p){
   b3.append(h('div',{class:'overflow'},h('table',null,h('thead',null,h('tr',null,h('th',null,'认什么'),h('th',null,'怎么用'),h('th',null,'拿真实数据核对'),h('th',null,'启用'))),h('tbody',null,h('tr',null,h('td',null,'客服贴的句子里有变星'),h('td',null,'只提示'),h('td',null,b.empty?'还没开过':'这期 '+kq+' 条'),h('td',null,h('button',{type:'button',class:'switch '+(S.preOn.kqstar?'on':'off'),onclick:()=>{S.preOn.kqstar=!S.preOn.kqstar;persistUi((S.preOn.kqstar?'打开':'关掉')+'预判：客服贴的句子里有变星');renderAdmin();const m=$('rulesModule');if(m)m.open=true;}},S.preOn.kqstar?'开':'关')))))));
   p.append(...[m1,cloudModule(),m5,mt,m2,m3,membersModule()].filter(Boolean));
 }
+/* ---------- 工作台（12-16 加）：同事登录默认进这页——这期分给我的进度、开始标注、别的期次没标完的、待定、最近标的；负责人多一张这期每个人的进度 ---------- */
+const mineIn=key=>DATA.cases.filter(c=>c.p===key&&S.assign[c.id]===S.me);
+function progressOf(list){const n={all:list.length,todo:0,undecided:0,done:0};list.forEach(c=>n[status(c)]++);return n;}
+function lastAtOf(list,who){let t='';list.forEach(c=>{const l=S.labels[c.id];if(l&&l.by===who&&String(l.at)>t)t=String(l.at);});return t;}
+function startMine(key){
+  if(key&&key!==S.batch){S.lastBatch[prod()]=S.batch;S.batch=key;S.lastBatch[prodOf(key)]=key;}
+  S.f={q:'',kind:'',layer:'',act:'',st:'',team:'',h:'',asg:S.me};S.sel.clear();S.page=1;S.view='work';renderAll();
+  const c=nextTodo(null);if(c)openDetail(c.id);}
+function renderDesk(){
+  const p=$('deskPanel'),pt=$('deskTodoPanel'),pr=$('deskRecentPanel'),st=$('deskStats');if(!p||!pt||!pr||!st)return;clear(p);clear(pt);clear(pr);clear(st);
+  const b=B();const mine=mineIn(S.batch);const n=progressOf(mine);const showMine=!!mine.length||!isLead();
+  /* 上面四张卡和「质检明细」那页同一种（点了直接跳过去、按我筛好）；负责人这期自己没分到就不出 */
+  st.hidden=!showMine;
+  if(showMine)[['','分给我的',n.all,b.empty?'还没有开过':'这期抽检共 '+fmt(batchCases().length)+' 条'],['todo','未标',n.todo,''],['undecided','待定',n.undecided,''],['done','已标',n.done,'']].forEach(([k,t,v,s])=>st.append(h('button',{type:'button',class:'stat',onclick:()=>jumpList({asg:S.me,st:k})},h('b',null,fmt(v)),h('span',null,t),s?h('small',null,s):null)));
+  p.append(h('div',{class:'panel-head'},h('h2',null,isLead()?'这期进度':'我的工作台'),h('span',{class:'muted'},b.empty?'还没有开过一期':PNAME[prod()]+' · '+b.name+(b.current?'（本期）':''))));
+  if(showMine)p.append(h('div',{class:'form-row'},h('button',{type:'button',class:'primary',id:'deskStart',disabled:!n.todo,onclick:()=>startMine(S.batch)},n.todo?'开始标注（还剩 '+n.todo+' 条）':(n.all?'这期分给你的都标完了':'这期还没分给你'))));
+  if(isLead()){
+    const cs=batchCases();const names=[...new Set(cs.map(c=>S.assign[c.id]).filter(Boolean).concat(REVIEWERS))];
+    const tb=h('tbody');
+    names.forEach(nm=>{const list=cs.filter(c=>S.assign[c.id]===nm);const q=progressOf(list);
+      tb.append(h('tr',null,h('td',null,h('b',null,nm)),h('td',{class:'num'},fmt(q.all)),h('td',{class:'num'},fmt(q.done)),h('td',{class:'num'},q.undecided?tag(String(q.undecided),'warn'):'0'),h('td',{class:'num'},q.todo?h('b',null,fmt(q.todo)):'0'),h('td',{class:'small'},lastAtOf(list,nm)||'—'),h('td',null,q.all?h('button',{type:'button',onclick:()=>jumpList({asg:nm})},'看明细'):null)));});
+    const un=cs.filter(c=>!S.assign[c.id]);
+    tb.append(h('tr',null,h('td',{class:'muted'},'没分配'),h('td',{class:'num'},fmt(un.length)),h('td',{class:'num'},fmt(un.filter(c=>status(c)==='done').length)),h('td',{class:'num'},fmt(un.filter(c=>status(c)==='undecided').length)),h('td',{class:'num'},fmt(un.filter(c=>status(c)==='todo').length)),h('td',null,''),h('td',null,un.length?h('button',{type:'button',id:'deskAssign',onclick:()=>jumpList({asg:'none'})},'去分配'):null)));
+    p.append(h('div',{class:'overflow'+(showMine?' space':'')},h('table',{id:'deskTeam'},h('thead',null,h('tr',null,[['同事',''],['分给','num'],['已标','num'],['待定','num'],['未标','num'],['最近一次标',''],['','']].map(([x,cl])=>h('th',{class:cl||null},x)))),tb)));
+  }
+  const other=DATA.batches.filter(x=>x.key!==S.batch&&!x.empty).map(x=>({x,n:progressOf(mineIn(x.key))})).filter(o=>o.n.todo||o.n.undecided);
+  pt.append(h('h2',null,'别的期次还没标完的'));
+  if(!other.length)pt.append(h('p',{class:'muted'},'没有'));
+  else pt.append(h('div',{class:'overflow'},h('table',null,h('thead',null,h('tr',null,['期次','还没标','待定',''].map(x=>h('th',null,x)))),h('tbody',null,other.map(o=>h('tr',null,h('td',null,PNAME[o.x.g]+' · '+o.x.name),h('td',{class:'num'},fmt(o.n.todo)),h('td',{class:'num'},fmt(o.n.undecided)),h('td',null,h('button',{type:'button',onclick:()=>startMine(o.x.key)},o.n.todo?'去标':'去看'))))))));
+  const recent=DATA.cases.filter(c=>{const l=S.labels[c.id];return l&&l.by===S.me;}).sort((a,z)=>String(S.labels[z.id].at).localeCompare(String(S.labels[a.id].at))).slice(0,10);
+  pr.append(h('h2',null,'我最近标的'));
+  if(!recent.length)pr.append(h('p',{class:'muted'},'还没有'));
+  else pr.append(h('div',{class:'overflow'},h('table',null,h('thead',null,h('tr',null,['举报','分类','时间',''].map(x=>h('th',null,x)))),h('tbody',null,recent.map(c=>h('tr',null,h('td',null,c.rid,h('div',{class:'muted small'},(DATA.batches.find(x=>x.key===c.p)||{}).name||'')),h('td',null,S.labels[c.id].cat),h('td',{class:'small'},S.labels[c.id].at),h('td',null,h('button',{type:'button',onclick:()=>{if(c.p!==S.batch){S.batch=c.p;S.page=1;renderAll();}openDetail(c.id);}},'打开'))))))));
+}
 /* ---------- 导航（12-15 夜：一页式改成分页） ---------- */
-const NAV_GROUPS=[['质检工作',['work','fb']],['结果与查询',['board','ai']],['设置',['samp','admin']]];
-const VNAME={work:'质检明细',board:'质检看板',fb:'团队反馈',ai:'AI 校准',samp:'抽检设置',admin:'设置与口径'};
-const VID={work:'vWork',board:'vBoard',fb:'vFb',ai:'vAi',samp:'vSamp',admin:'vAdmin'};
+const NAV_GROUPS=[['质检工作',['desk','work','fb']],['结果与查询',['board','ai']],['设置',['samp','admin']]];
+const VNAME={desk:'工作台',work:'质检明细',board:'质检看板',fb:'团队反馈',ai:'AI 校准',samp:'抽检设置',admin:'设置与口径'};
+const VID={desk:'vDesk',work:'vWork',board:'vBoard',fb:'vFb',ai:'vAi',samp:'vSamp',admin:'vAdmin'};
 function viewOk(k){if(k==='fb')return isLead()&&!isNew();if(k==='ai')return !isBB();if(k==='samp')return isLead();return true;}
 function renderNav(){
   if(!viewOk(S.view))S.view='work';
   const nav=clear($('nav'));
   NAV_GROUPS.forEach(([g,keys])=>{const items=keys.filter(viewOk);if(!items.length)return;if(nav.firstChild)nav.append(h('span',{class:'tab-sep','aria-hidden':'true'}));
     items.forEach(k=>{let n=0;
-      if(k==='work')n=batchCases().filter(c=>(isLead()||S.assign[c.id]===S.me)&&status(c)==='todo').length;
+      if(k==='desk')n=mineIn(S.batch).filter(c=>status(c)==='todo').length;
+      if(k==='work')n=isLead()?batchCases().filter(c=>status(c)==='todo').length:0;
       if(k==='fb')n=TEAMS.filter(x=>problemsOf(x).length&&!S.sent[S.batch+'|'+x]).length;
       nav.append(h('button',{type:'button',class:'tab'+(S.view===k?' on':''),id:'nav-'+k,title:g+(k==='work'?' · 数字是未标':k==='fb'?' · 数字是待反馈的团队':''),onclick:()=>guardLeave(()=>showView(k))},k==='admin'&&!isLead()?'口径':VNAME[k],n?h('i',null,String(n)):null));});});
   Object.keys(VID).forEach(k=>{const el=$(VID[k]);if(el)el.hidden=S.view!==k;});
@@ -1177,8 +1306,9 @@ function renderNav(){
 }
 function showView(k){S.view=k;renderNav();if(k==='samp')renderSamp();if(typeof window!=='undefined'&&window.scrollTo)window.scrollTo(0,0);}
 /* 抽检设置有没保存的改动时，离开这页先问“确定修改？”（保存 / 不保存 / 继续改） */
-function guardLeave(go){if(S.view==='samp'&&sampDirty()){openConfirm(go);return;}go();}
-function openConfirm(go){S.pendingGo=go;const l=clear($('scList'));sampDiffs(S.samp,S.sampDraft).forEach(t=>l.append(h('li',null,t)));const d=$('sampConfirm');if(!d.open)d.showModal();}
+/* 名册改了没保存，离开设置页也一样先问（同一个框，保存 / 不保存 / 继续改） */
+function guardLeave(go){if(S.view==='samp'&&sampDirty()){openConfirm(go,'samp');return;}if(S.view==='admin'&&rosterDirty()){openConfirm(go,'roster');return;}go();}
+function openConfirm(go,kind){S.pendingGo=go;S.pendingKind=kind||'samp';const l=clear($('scList'));(S.pendingKind==='roster'?rosterDiffs():sampDiffs(S.samp,S.sampDraft)).forEach(t=>l.append(h('li',null,t)));const d=$('sampConfirm');if(!d.open)d.showModal();}
 function renderProb(){
   const p=clear($('probPanel'));const cs=batchCases();const st=sampleStats(cs);
   p.append(mk('改动：从标注结果挪过来',true,true),h('h2',null,'客服问题'+(cs.some(c=>labOf(c)&&labOf(c).derived)?'（含按备注整理的）':'')));
@@ -1193,7 +1323,7 @@ function renderQcHist(){
   const rows=DATA.batches.filter(b=>b.key!=='new'&&prodOf(b.key)===prod());
   p.append(h('div',{class:'overflow'},h('table',null,h('thead',null,h('tr',null,h('th',null,'批次'),h('th',{class:'num'},'处理'),h('th',{class:'num'},'抽检'),h('th',{class:'num'},'抽检占处理',mk('新增')),h('th',{class:'num'},'已质检'),h('th',{class:'num'},'客服需调整'),h('th',{class:'num'},'需调整占比'),TEAMS.map(t=>h('th',{class:'num'},tn(t)+' 占比')))),h('tbody',null,rows.map(b=>{const cs=DATA.cases.filter(c=>c.p===b.key);const ss=sampleStats(cs);return h('tr',{class:S.batch===b.key?'on':''},h('td',null,b.name+(b.current?'（本期）':'')),h('td',{class:'num'},fmt(b.summary.valid)),h('td',{class:'num'},fmt(cs.length)),h('td',{class:'num'},pct1(cs.length,b.summary.valid)),h('td',{class:'num'},ss.lab?fmt(ss.lab):'—'),h('td',{class:'num'},ss.lab?fmt(ss.k):'—'),h('td',{class:'num'},ss.done?pct1(ss.k,ss.done):'暂未质检'),TEAMS.map(t=>{const s2=sampleStats(cs.filter(c=>c.team===t));return h('td',{class:'num'},s2.done?pct1(s2.k,s2.done):'—');}));})))));
 }
-function renderAll(){renderHero();renderStats();renderGroups();renderQc();renderProb();renderQcHist();fillFilters();renderRecords();renderAssign();renderResults();renderHistory();renderFb();renderAdmin();renderSamp();renderNav();}
+function renderAll(){renderDesk();renderHero();renderStats();renderGroups();renderQc();renderProb();renderQcHist();fillFilters();renderRecords();renderAssign();renderResults();renderHistory();renderFb();renderAdmin();renderSamp();renderNav();}
 
 /* ---------- 抽检设置（12-16 新增）：每个产品按自己的处理量抽 下限～上限，两个产品加起来不超过合计上限，按占比分配额 ---------- */
 const SAMP_LEFT={keep:'空着',give:'让给另一个产品'};
@@ -1345,7 +1475,8 @@ function renderMarkBB(c){
     h('span',{class:'g gap'},'客服'),vt(v.k),h('span',{class:'g gap'},''),h('button',{type:'button',class:'cat'+(d.cat==='待定'?' on':''),id:'tbdBtn',onclick:()=>setTbdBB(c)},'待定')));
   if(bad(v.k))box.append(h('div',{class:'sub'},h('span',{class:'g'},'客服问题'),kTagsFor(c).map(t=>h('button',{type:'button',class:'tagbtn'+(d.k.includes(t)?' on':''),onclick:()=>{toggle(d.k,t);d.touched=true;renderMark(c);}},t))));
   const notes=h('input',{type:'text',id:'notes',placeholder:bad(v.k)?'给团队的说明（会进团队反馈）':'补充说明（选填）',oninput:e=>{d.notes=e.target.value;}});notes.value=d.notes||'';
-  box.append(h('div',{class:'mark-row'},notes,h('button',{type:'button',onclick:()=>save(c,false)},'保存当前标注'),h('button',{type:'button',class:'primary',onclick:()=>save(c,true)},'保存并下一条')));
+  box.append(h('div',{class:'mark-row'},notes,h('button',{type:'button',disabled:!!lockedBy(c),onclick:()=>save(c,false)},'保存当前标注'),h('button',{type:'button',class:'primary',disabled:!!lockedBy(c),onclick:()=>save(c,true)},'保存并下一条')));
+  if(lockedBy(c))box.append(h('p',{class:'note',id:'lockedNote'},'这条分给了 '+lockedBy(c)+'，只有 '+lockedBy(c)+' 和负责人能改，你这里只能看'));
   const au=S.audit[c.id]||[];
   box.append(h('div',{class:'msg-line',id:'msgLine'}),h('details',{class:'plain'},h('summary',null,'修改记录（'+au.length+'）· Ctrl + Enter 保存并下一条'),au.length?h('ol',{class:'audit'},au.map(a=>h('li',null,a.at+'　'+a.by+'　'+a.text))):h('div',{class:'muted small'},'还没有记录')));
 }
@@ -1366,13 +1497,15 @@ function renderMark(c){
   if(bad(v.k))box.append(h('div',{class:'sub'},h('span',{class:'g'},'客服问题'),K_TAGS.concat(S.extraK).map(t=>h('button',{type:'button',class:'tagbtn'+(d.k.includes(t)?' on':''),onclick:()=>{toggle(d.k,t);d.touched=true;renderMark(c);}},t)),mk('新增：会进团队反馈',false)));
   if(bad(v.a))box.append(h('div',{class:'sub'},h('span',{class:'g'},'AI 问题'),A_TAGS.concat(S.extraA).map(t=>h('button',{type:'button',class:'tagbtn'+(d.a.includes(t)?' on':''),onclick:()=>{toggle(d.a,t);d.touched=true;renderMark(c);}},t)),mk('新增',false)));
   const notes=h('input',{type:'text',id:'notes',placeholder:bad(v.k)?'给团队的说明（会进团队反馈）':'补充说明（选填）',oninput:e=>{d.notes=e.target.value;}});notes.value=d.notes||'';
-  box.append(h('div',{class:'mark-row'},notes,h('button',{type:'button',onclick:()=>save(c,false)},'保存当前标注'),h('button',{type:'button',class:'primary',onclick:()=>save(c,true)},'保存并下一条')));
+  box.append(h('div',{class:'mark-row'},notes,h('button',{type:'button',disabled:!!lockedBy(c),onclick:()=>save(c,false)},'保存当前标注'),h('button',{type:'button',class:'primary',disabled:!!lockedBy(c),onclick:()=>save(c,true)},'保存并下一条')));
+  if(lockedBy(c))box.append(h('p',{class:'note',id:'lockedNote'},'这条分给了 '+lockedBy(c)+'，只有 '+lockedBy(c)+' 和负责人能改，你这里只能看'));
   const au=S.audit[c.id]||[];
   box.append(h('div',{class:'msg-line',id:'msgLine'}),h('details',{class:'plain'},h('summary',null,'修改记录（'+au.length+'）· Ctrl + Enter 保存并下一条'),au.length?h('ol',{class:'audit'},au.map(a=>h('li',null,a.at+'　'+a.by+'　'+a.text))):h('div',{class:'muted small'},'还没有记录')));
 }
 function flash(t,err){const m=$('msgLine');if(m){m.textContent=t;m.className='msg-line'+(err?' err':'');}}
 function nextTodo(from){const cs=filtered();if(!cs.length)return null;const start=from?cs.findIndex(c=>c.id===from.id):-1;for(let k=1;k<=cs.length;k++){const c=cs[(start+k+cs.length)%cs.length];if(status(c)==='todo'&&(!from||c.id!==from.id))return c;}return null;}
 function save(c,next){
+  {const lk=lockedBy(c);if(lk){flash('这条分给了 '+lk+'，只有 '+lk+' 和负责人能改',true);return;}}
   const d=draftOf(c);let cat=d.cat,how='选择';const pc=preCat(c);const bbc=isBBc(c);
   if(!cat&&pc){cat=pc;how='采纳系统预判';}
   if(!cat){flash(bbc?'先点应处理为，拿不准点待定':(d.should?'这一条还要选一个分类':'先点应处理为或分类'),true);return;}
@@ -1384,7 +1517,7 @@ function save(c,next){
   S.audit[c.id].push({at:now(),by:S.me,text:(prev?'修订：'+prev.cat+' → '+cat:'保存：'+cat)+(how==='采纳系统预判'?'（采纳预判）':'')+(v2.X?'；应处理为 '+v2.X:'')+'；客服 '+v2.k+(bbc?'':' · AI '+v2.a)+(rec.k.length?'；客服问题 '+rec.k.join('、'):'')+(rec.a.length?'；AI 问题 '+rec.a.join('、'):'')+(rec.notes?'；说明：'+rec.notes:'')});
   delete S.draft[c.id];
   persist('/api/labels',{items:[{id:c.id,label:rec,assign:S.assign[c.id]||'',audit:lastAudit(c.id)}]});
-  renderHero();renderStats();renderGroups();renderQc();renderProb();renderQcHist();renderRecords();renderAssign();renderResults();renderHistory();renderFb();
+  renderDesk();renderHero();renderStats();renderGroups();renderQc();renderProb();renderQcHist();renderRecords();renderAssign();renderResults();renderHistory();renderFb();
   if(next){const nx=nextTodo(c);if(nx){openDetail(nx.id);flash('上一条已保存：'+cat);return;}renderDetail();flash('已保存：'+cat+'。当前筛选下没有未标的了');return;}
   renderDetail();flash('已保存到共享记录：'+cat);
 }
@@ -1559,28 +1692,33 @@ $('next').addEventListener('click',()=>{S.page++;renderRecords();});
 $('jumpBtn').addEventListener('click',()=>{S.page=+$('jump').value||1;renderRecords();});
 $('exportBtn').addEventListener('click',exportCsv);
 $('startBtn').addEventListener('click',()=>{const c=nextTodo(null);if(c)openDetail(c.id);else{$('filterStatus').textContent='当前筛选下没有未标的样本';}});
-$('scSave').addEventListener('click',()=>{const go=S.pendingGo;S.pendingGo=null;$('sampConfirm').close();sampSave();if(go)go();});
-$('scDrop').addEventListener('click',()=>{const go=S.pendingGo;S.pendingGo=null;$('sampConfirm').close();S.sampDraft=null;renderSamp();if(go)go();});
+$('scSave').addEventListener('click',()=>{const go=S.pendingGo;S.pendingGo=null;$('sampConfirm').close();if(S.pendingKind==='roster')rosterSave();else sampSave();if(go)go();});
+$('scDrop').addEventListener('click',()=>{const go=S.pendingGo;S.pendingGo=null;$('sampConfirm').close();if(S.pendingKind==='roster'){rdReset();renderAdmin();}else{S.sampDraft=null;renderSamp();}if(go)go();});
 $('scKeep').addEventListener('click',()=>{S.pendingGo=null;$('sampConfirm').close();renderHero();});
 $('sampConfirm').addEventListener('close',()=>{if(S.pendingGo){S.pendingGo=null;renderHero();}});
-if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('beforeunload',e=>{if(sampDirty()){e.preventDefault();e.returnValue='';}});
+if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('beforeunload',e=>{if(sampDirty()||rosterDirty()){e.preventDefault();e.returnValue='';}});
 $('dClose').addEventListener('click',()=>$('detail').close());
-$('selAll').addEventListener('change',e=>{const page=pageRows().filter(c=>status(c)==='todo');if(e.target.checked)page.forEach(c=>S.sel.add(c.id));else page.forEach(c=>S.sel.delete(c.id));renderRecords();});
+$('selAll').addEventListener('change',e=>{const page=pageRows().filter(c=>status(c)==='todo'&&!lockedBy(c));if(e.target.checked)page.forEach(c=>S.sel.add(c.id));else page.forEach(c=>S.sel.delete(c.id));renderRecords();});
 /* 12-16（三）详情开着时点左边空白处关闭；按下和松开都在空白处才算（拖选文字松开在外面不关） */
 function closeOnBackdrop(dlg){let down=false;const out=e=>{if(e.target!==dlg)return false;if(typeof dlg.getBoundingClientRect!=='function'||e.clientX==null)return true;const r=dlg.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;};
   dlg.addEventListener('mousedown',e=>{down=out(e);});dlg.addEventListener('click',e=>{if(down&&out(e))dlg.close();down=false;});}
 closeOnBackdrop($('detail'));
+$('detail').addEventListener('close',()=>{maybeReload();});
 $('dPrev').addEventListener('click',()=>{const rows=filtered();const i=rows.findIndex(x=>x.id===S.cur);if(i>0)openDetail(rows[i-1].id);});
 $('dNext').addEventListener('click',()=>{const rows=filtered();const i=rows.findIndex(x=>x.id===S.cur);if(i>=0&&i<rows.length-1)openDetail(rows[i+1].id);});
 $('dAsg').addEventListener('change',e=>{const c=current();if(!c)return;S.assign[c.id]=e.target.value;const text=e.target.value?'改派给 '+e.target.value:'撤回分配';S.audit[c.id].push({at:now(),by:S.me,text});persist('/api/assign',{items:[{id:c.id,who:e.target.value,audit:text}]});renderStats();renderRecords();renderAssign();renderMark(c);});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&$('detail').open){const c=current();if(c){e.preventDefault();save(c,true);}}});
-window.__app={syncBadge,CLOUD,persist,SYNC,poll,applyChanges,startUpload,NB,markNormal,execShort,S,DATA,renderAll,openDetail,save,current,locate,exportCsv,filtered,status,fbText,doAssign,sampleStats,sampPlan,sampDiffs,switchProd,guardLeave,showView};
+window.__app={rosterDiffs,rosterDirty,applyRoster,TEAMS,ROSTER,newVersion,maybeReload,renderDesk,startMine,syncBadge,CLOUD,persist,SYNC,poll,applyChanges,startUpload,NB,markNormal,execShort,S,DATA,renderAll,openDetail,save,current,locate,exportCsv,filtered,status,fbText,doAssign,sampleStats,sampPlan,sampDiffs,switchProd,guardLeave,showView};
+if(!isLead()){S.f.asg=S.me;S.view='desk';}
+/* 自动刷新回来（换了新版本）：回到刷新前看的期次、页面、筛选、每页条数（2 分钟内有效） */
+try{const k=JSON.parse(sessionStorage.getItem('rq:keep')||'null');sessionStorage.removeItem('rq:keep');
+  if(k&&Date.now()-k.at<120000){if(DATA.batches.some(b=>b.key===k.batch)){S.batch=k.batch;S.lastBatch[prodOf(k.batch)]=k.batch;}if(k.view)S.view=k.view;if(k.f)Object.assign(S.f,k.f);if(k.page)S.page=k.page;if(k.size){S.size=k.size;$('size').value=String(k.size);}}}catch(e){}
 renderAll();syncBadge();
 })();
 
 </script>
 <script>
-/* 云上页面 0.3.2 */
+/* 云上页面 0.3.5 */
 // 云上页面的启动：从链接 # 后面拿钥匙 → 统一登录 → 读腾讯云存储里的 index.bin / data.bin（浏览器里解密、解压）→ 叠上同事在云上的改动
 // → 交给同一份 Demo 页面（page.js）。页面上的保存写成加密条目放回云上；每 20 秒列一次目录拉同事的改动。
 // 负责人电脑开着时会把云上的改动收进库；电脑关着也不影响这里看、标。
