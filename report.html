@@ -251,6 +251,38 @@ a.btnlink:hover { border-color:var(--blue); color:var(--blue); }
 button.danger-text { border:0; background:transparent; color:var(--red); padding:0 6px; height:24px; font-size:12px; } button.danger-text:hover:enabled { background:var(--red-soft); color:var(--red); }
 img.ph { object-fit:cover; padding:0; } img.ph.sm { display:inline-block; }
 
+/* 标注：保留右侧详情，收起补充原因，让证据区独立滚动。 */
+html:has(#detail[open]){overflow:hidden}
+#detail{display:flex;flex-direction:column;overflow:hidden}
+#detail:not([open]){display:none}
+#detail>.drawer-head{position:relative;flex:none}
+#detail>.drawer-body{flex:1;min-height:100px;overflow:auto;overscroll-behavior:contain}
+.annotation-actions{margin-bottom:8px}
+.annotation-save{gap:7px}
+.annotation-save textarea{flex:1;min-width:180px;min-height:32px;height:32px;max-height:86px;resize:vertical;padding:5px 10px;line-height:20px}
+.annotation-save button{white-space:nowrap}
+.annotation-fast{color:var(--green);background:var(--green-soft);border-color:#c6e8d9}
+.annotation-exec{color:var(--grey);font-size:12px;border-left:1px solid var(--line);padding-left:8px}
+.annotation-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:5px;min-height:20px}
+.annotation-bottom .msg-line{margin:0}
+.annotation-shortcuts{position:relative;flex:none;font-size:12px}
+.annotation-shortcuts p{position:absolute;right:0;top:22px;width:260px;background:#fff;border:1px solid var(--line);border-radius:7px;padding:10px;box-shadow:var(--shadow);z-index:5}
+.annotation-reasons{width:min(800px,94vw)!important}
+.annotation-section{margin-bottom:20px}
+.annotation-section h3{margin-bottom:10px}
+.annotation-section textarea{width:100%;margin-top:12px;resize:vertical}
+.annotation-section .tagline{flex-wrap:wrap;gap:6px}
+.annotation-manage{border-top:1px solid var(--line2);padding-top:12px}
+.annotation-manage .form-row{margin-top:8px}
+.annotation-manage .form-row input{flex:1;min-width:160px}
+.annotation-audit{margin-top:14px}
+.annotation-leave{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+.annotation-undo{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);max-width:calc(100vw - 32px);display:flex;align-items:center;gap:12px;padding:10px 14px;background:#fff;border:1px solid #b5d8c9;box-shadow:0 6px 30px #102a4329;border-radius:10px;z-index:20;color:var(--green);font-size:13px}
+.annotation-undo button{height:28px}
+.annotation-undo>span{white-space:nowrap}
+.mrow mark.kf{background:var(--green-soft)}
+@media(max-width:1150px){.annotation-save .annotation-fast{order:5}}
+@media(max-width:760px){.annotation-save textarea{min-width:100%}.annotation-save button{flex:1}.annotation-undo{width:max-content;flex-wrap:wrap;justify-content:center}.annotation-undo>span{white-space:normal}.drawer-head,.drawer-body{padding:12px}.annotation-bottom{align-items:flex-start}.annotation-manage .form-row{flex-wrap:wrap}.annotation-section .tagbtn{white-space:normal;height:auto;min-height:28px}}
 
 #rqBoot{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:radial-gradient(circle at 20% 10%,#dceeff,transparent 35%),#eef3f7}
 #rqBoot[hidden]{display:none}
@@ -325,7 +357,9 @@ img.ph { object-fit:cover; padding:0; } img.ph.sm { display:inline-block; }
 <section class="panel"><h2>口径</h2><p id="population"></p><div id="kouDr"><p class="muted small space">每条判两件事：客服处理得对不对、AI 判得对不对，都拿“应处理为”去比。动作分四类：不处罚、警告、处罚、人工二审；人工二审是流程动作，不排轻重。</p><p class="muted small space">客服的成绩只看质检结果（需调整 ÷ 已质检），不拿“与 AI 不一致率”算；不一致率来自全量，只用来校准 AI，也不等于 AI 错误率。抽检 = 和 AI 不一致的样本 + 一致的样本；差异样本按“方向 × 充值档”分层，分类按抽样权重还原。</p><p class="muted small space">“系统预判”和“按备注整理”是程序算的，单独标出，不当成人工结论，标注的人可以直接改。变星：GM 记录里两个审核结果有一个不是 pass 就算。新版 AI 试跑的规则原文来自“处罚建议调整261203”。</p></div><div id="kouBb" hidden><p class="muted small space">奔奔没有 AI，每条只判客服处理得对不对：先定“应处理为”，再和客服的动作比。言论、昵称、头像三类举报在同一份举报后台导出里，按类型分开抽、分开看，判法一样。动作分四类：不处罚、警告、处罚、人工二审；人工二审是流程动作，不排轻重。</p><p class="muted small space">客服的成绩只看质检结果（需调整 ÷ 已质检）。抽检按类型 × 客服 × 充值档分层，三类各抽几条按「抽检设置」里的配比算，每个客服至少几条也在那里定。变星：GM 记录里两个审核结果有一个不是 pass 就算。</p></div><p class="muted small space" id="sampRule"></p><footer class="space" id="privacy"></footer></section>
 </div>
 </main>
-<dialog id="detail" aria-labelledby="dTitle"><header class="drawer-head"><div class="drawer-title"><div><span class="tag">举报详情 · 质检</span><h2 id="dTitle"></h2></div><button type="button" id="dClose" aria-label="关闭举报详情">关闭 ×</button></div><div class="pager" style="margin-top:8px"><span id="dPos"></span><div><label class="small muted" id="dAsgWrap">分配给 <select id="dAsg"></select></label><button type="button" id="dPrev">上一条</button><button type="button" id="dNext">下一条</button></div></div><div class="mark" id="dMark"></div></header><div id="dBody" class="drawer-body"></div></dialog>
+<dialog id="detail" aria-labelledby="dTitle"><header class="drawer-head"><div class="drawer-title"><div><span class="tag">举报详情 · 质检</span><h2 id="dTitle"></h2></div><button type="button" id="dClose" aria-label="关闭举报详情">关闭</button></div><div class="pager" style="margin-top:8px"><span id="dPos"></span><div><label class="small muted" id="dAsgWrap">分配给 <select id="dAsg"></select></label><button type="button" id="dPrev">上一条</button><button type="button" id="dNext">下一条</button></div></div><div class="mark" id="dMark"></div></header><div id="dBody" class="drawer-body"></div><div id="detailUndo" class="annotation-undo" hidden role="status"><span id="detailUndoText"></span><button type="button" id="detailUndoBtn">撤销并回到上一条</button><button type="button" id="detailReviewBtn">打开上一条</button></div></dialog>
+<dialog id="reasonDialog" class="confirm annotation-reasons" aria-labelledby="reasonTitle"><header class="drawer-head"><div class="drawer-title"><h2 id="reasonTitle">补充原因</h2><button type="button" id="reasonClose">完成</button></div></header><div id="reasonBody" class="drawer-body"></div></dialog>
+<dialog id="annotationLeave" class="confirm" aria-labelledby="annotationLeaveTitle"><header class="drawer-head"><h2 id="annotationLeaveTitle">这一条还没保存</h2></header><div class="drawer-body"><p>选择继续方式。</p><div class="annotation-leave"><button type="button" id="annotationKeep">继续修改</button><button type="button" id="annotationDrop">放弃修改</button><button type="button" id="annotationSave" class="primary">保存后继续</button></div></div></dialog>
 <dialog id="sampConfirm" class="confirm" aria-labelledby="scTitle"><header class="drawer-head"><h2 id="scTitle" style="margin:0">确定修改？</h2></header><div class="drawer-body"><ol id="scList"></ol><div class="pager"><span></span><div><button type="button" class="primary" id="scSave">保存</button><button type="button" id="scDrop">不保存</button><button type="button" id="scKeep">继续改</button></div></div></div></dialog>
 
 <script>
@@ -663,7 +697,9 @@ const RANK={'不处罚':0,'警告':1,'处罚':2};
 function cmpAct(x,ref){if(!x||!ref)return '';if(x===ref)return '对';if(ref==='人工二审')return '该提二审';if(x==='人工二审')return '不用提二审';return RANK[x]<RANK[ref]?'偏轻':'偏重';}
 function defShould(c,cat){const sd=side(cat);if(sd==='k')return c.aiAct!==c.huAct?c.aiAct:'';if(sd==='a'||sd==='star'||sd==='ok')return c.huAct;return '';}
 const A_OF={'AI严格':'偏严','AI宽松':'偏松','AI上下文缺失':'缺上下文'};A_OF[STAR]='算了变星';
-function verdicts(c,cat,should){if(isBBc(c)){const Y=should||'';return {k:Y?cmpAct(c.huAct,Y):'未定',a:'',X:Y};}
+function verdicts(c,cat,should){if(cat==='待定')return {k:'未定',a:isBBc(c)?'':'未定',X:''};
+  if(should){const a=isBBc(c)?'':cmpAct(c.aiAct,should);return {k:cmpAct(c.huAct,should)||'未定',a:a==='偏轻'?'偏松':a==='偏重'?'偏严':a||'未定',X:should};}
+  if(isBBc(c)){const Y=should||'';return {k:Y?cmpAct(c.huAct,Y):'未定',a:'',X:Y};}
   const sd=side(cat);const X=should||defShould(c,cat);let k,a;
   if(X)k=cmpAct(c.huAct,X);else k=sd==='k'?(cat==='人工宽松'?'偏轻':'偏重'):(['a','star','ok'].includes(sd)?'对':'未定');
   if(sd==='a'||sd==='star')a=A_OF[cat];else if(sd==='ok'&&(!X||X===c.huAct))a='对';
@@ -672,6 +708,8 @@ function verdicts(c,cat,should){if(isBBc(c)){const Y=should||'';return {k:Y?cmpA
   return {k,a,X};}
 function catFromShould(c,X){const kv=cmpAct(c.huAct,X),av=cmpAct(c.aiAct,X);if(kv==='对'&&av==='对')return '无异常';if(kv==='对')return av==='偏重'?'AI严格':av==='偏轻'?'AI宽松':'';return kv==='偏轻'?'人工宽松':kv==='偏重'?'人工严格':'';}
 const bad=v=>!!v&&v!=='对'&&v!=='未定';
+const DEFAULT_REVIEW_REASONS=['违规言论超过当前上下文范围','违规言论是 AI 检测之后玩家的发言','30 天内已被禁言处理，需核对处罚梯度','AI 引用了变星言论'];
+const NOTE_TEMPLATES=['违规言论超过当前上下文范围。','违规言论是 AI 检测之后玩家的发言。','30 天内已被禁言处理，下次违规需按规则核对处罚。','GM 原聊天尚未取全，待补证据后复核。'];
 const K_PROB={'偏轻':'处罚偏轻','偏重':'处罚偏重','该提二审':'该提二审没提','不用提二审':'不用提二审'};
 /* 正式版：起始期次、分类 / 问题标签、预判开关、团队名、已发送、抽检设置和它的修改记录都从库里来 */
 const START=DATA.start||{batch:(DATA.batches[0]||{}).key,lastBatch:{}};
@@ -690,7 +728,8 @@ const prodOf=k=>G_OF[k]||'dr';
 const prod=()=>prodOf(S.batch);
 const isBB=()=>prod()==='bb';
 const isBBc=c=>prodOf(c.p)==='bb';
-const labIn=l=>({cat:l.cat,notes:l.notes||'',by:l.by,at:l.at,how:l.how||'',k:(l.k||[]).slice(),a:(l.a||[]).slice(),should:l.should||'',derived:!!l.derived});
+S.reviewReasons=Array.isArray(UI0.reviewReasons)?UI0.reviewReasons.slice():DEFAULT_REVIEW_REASONS.slice();S.detailSaving=null;S.detailUndo=null;S.detailLast=null;S.reasonSettings=null;S.annotationGo=null;
+const labIn=l=>({cat:l.cat,notes:l.notes||'',by:l.by,at:l.at,how:l.how||'',k:(l.k||[]).slice(),a:(l.a||[]).slice(),reasons:(l.reasons||[]).slice(),should:l.should||'',derived:!!l.derived});
 DATA.cases.forEach(c=>{const l=(ST0.labels||{})[c.id];if(l)S.labels[c.id]=labIn(l);S.audit[c.id]=((ST0.audit||{})[c.id]||[]).slice();S.assign[c.id]=(ST0.assign||{})[c.id]||'';});
 Object.assign(CAT_DESC,UI0.catDesc||{});
 /* ---------- 存进库：每个操作发一个请求，按顺序发；没存上的排队重试，右上角写着；别人改的每 20 秒拉一次 ---------- */
@@ -704,29 +743,30 @@ function syncBadge(){const b=$('syncBox');if(!b)return;clear(b);const n=SYNC.q.l
   else if(n)b.append(h('span',{class:'muted small'},'正在保存…'));
   else if(BACKEND&&BACKEND.newData)b.append(h('a',{href:'#',class:'tag warn',id:'newDataBtn',onclick:e=>{e.preventDefault();if(typeof location!=='undefined')location.reload();}},'负责人电脑更新了数据，点这里刷新'));
   else if(CLOUD)b.append(h('span',{class:'muted small',title:'电脑关着也能看、能标；负责人电脑开机后自动收回'},'云上 · 数据 '+((DATA.app||{}).cloudAt||'')));}
-function persist(url,body,onOk){SYNC.q.push({url,body,onOk});syncBadge();pump();}
+function persist(url,body,onOk,onError){SYNC.q.push({url,body,onOk,onError});syncBadge();pump();}
 async function pump(){
   if(SYNC.busy||!SYNC.q.length||typeof fetch==='undefined')return;SYNC.busy=true;const it=SYNC.q[0];
   try{
     const r=BACKEND?await BACKEND.post(it.url,it.body):await fetch(it.url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':ME.csrf||''},credentials:'same-origin',body:JSON.stringify(it.body)});
     const j=await r.json().catch(()=>({}));
-    if(r.status===401){SYNC.login=true;SYNC.busy=false;syncBadge();return;}
-    if(!r.ok&&r.status>=400&&r.status<500&&r.status!==408&&r.status!==429){SYNC.q.shift();SYNC.err='没存上：'+(j.error||('出错了 '+r.status))+'（刷新页面会回到库里的样子）';}
+    if(r.status===401){SYNC.login=true;SYNC.busy=false;if(it.onError)it.onError('登录已失效，请重新登录',false);syncBadge();return;}
+    if(!r.ok&&r.status>=400&&r.status<500&&r.status!==408&&r.status!==429){SYNC.q.shift();SYNC.err='没存上：'+(j.error||('出错了 '+r.status));if(it.onError)it.onError(SYNC.err,true);}
     else if(!r.ok)throw new Error(j.error||('出错了 '+r.status));
     else{SYNC.q.shift();SYNC.err='';if(it.onOk)it.onOk(j);}
-  }catch(e){SYNC.err=(e&&e.message)||'网络不通';SYNC.busy=false;syncBadge();clearTimeout(SYNC.timer);SYNC.timer=setTimeout(pump,5000);return;}
+  }catch(e){SYNC.err=(e&&e.message)||'网络不通';SYNC.busy=false;if(it.onError)it.onError(SYNC.err,false);syncBadge();clearTimeout(SYNC.timer);SYNC.timer=setTimeout(pump,5000);return;}
   SYNC.busy=false;syncBadge();if(SYNC.q.length)pump();else maybeReload();}
 /* 服务自动换了新版本（12-16）：没有没存的东西时页面自己刷新，期次、页面、筛选留着；
    正在保存、详情开着、改了没存、抽检设置有草稿、正在开新一批，就等这些做完再刷（存完、关详情时再看一次） */
 const APPV=String((DATA.app||{}).version||'');let NEWV='',NEWD=false,NEWB='';
-function unsavedWork(){const d=$('detail'),sc=$('sampConfirm');return !!(SYNC.q.length||SYNC.busy||SYNC.err||SYNC.login||(d&&d.open)||(sc&&sc.open)||sampDirty()||rosterDirty()||NB.busy||Object.values(S.draft).some(x=>x&&x.touched));}
+function unsavedWork(){const d=$('detail'),sc=$('sampConfirm');return !!(SYNC.q.length||SYNC.busy||SYNC.err||SYNC.login||(d&&d.open)||(sc&&sc.open)||sampDirty()||rosterDirty()||reasonSettingsDirty()||S.reasonSaving||NB.busy||Object.values(S.draft).some(x=>x&&x.touched));}
 function maybeReload(){if((!NEWD&&(!NEWV||NEWV===APPV))||CLOUD||typeof location==='undefined'||!location.reload||unsavedWork())return false;
   try{if(NEWB)sessionStorage.removeItem('rq:keep');else sessionStorage.setItem('rq:keep',JSON.stringify({at:Date.now(),batch:S.batch,view:S.view,f:S.f,page:S.page,size:S.size}));}catch(e){}
   if(NEWB)location.hash='b='+NEWB;
   location.reload();return true;}
 function newVersion(v){if(v&&APPV&&v!==APPV){NEWV=v;return maybeReload();}return false;}
-const persistUi=logText=>persist('/api/ui',{ui:{extraCats:S.extraCats,catDesc:Object.fromEntries(S.extraCats.map(k=>[k,CAT_DESC[k]||'新加的分类'])),extraK:S.extraK,extraA:S.extraA,preOn:S.preOn,teamName:S.teamName},log:logText||''});
+const persistUi=(logText,onOk,onError,changes={})=>persist('/api/ui',{ui:{extraCats:S.extraCats,catDesc:Object.fromEntries(S.extraCats.map(k=>[k,CAT_DESC[k]||'新加的分类'])),extraK:S.extraK,extraA:S.extraA,preOn:S.preOn,teamName:S.teamName,reviewReasons:S.reviewReasons,...changes},log:logText||''},onOk,onError);
 function applyChanges(j){let any=false;
+  if(j.ui&&Array.isArray(j.ui.reviewReasons)&&!reasonSettingsDirty()){S.reviewReasons=j.ui.reviewReasons.slice();any=true;}
   Object.entries(j.labels||{}).forEach(([id,l])=>{if(!(id in S.audit))return;if(l)S.labels[id]=labIn(l);else delete S.labels[id];any=true;});
   Object.entries(j.assign||{}).forEach(([id,w])=>{if(!(id in S.audit))return;S.assign[id]=w||'';any=true;});
   Object.entries(j.sent||{}).forEach(([k,v])=>{S.sent[k]=v||'';any=true;});
@@ -1449,7 +1489,7 @@ function renderSamp(){
 }
 
 /* ---------- 详情 + 标注 ---------- */
-function openDetail(id){S.cur=id;renderDetail();const d=$('detail');if(!d.open)d.showModal();$('dBody').scrollTop=0;d.scrollTop=0;}
+function openDetail(id,force=false){if(!force&&$('detail').open&&S.cur!==id){guardDetail(()=>openDetail(id,true));return;}S.cur=id;renderDetail();const d=$('detail');if(!d.open)d.showModal();$('dBody').scrollTop=0;d.scrollTop=0;}
 function current(){return DATA.cases.find(c=>c.id===S.cur)||null;}
 function renderDetail(){
   const c=current();if(!c)return;const rows=filtered();let idx=rows.findIndex(x=>x.id===c.id);
@@ -1457,81 +1497,109 @@ function renderDetail(){
   $('dPos').textContent=idx>=0?'当前筛选第 '+(idx+1)+' / '+rows.length+' 条':'不在当前筛选里';
   $('dPrev').disabled=idx<=0;$('dNext').disabled=idx<0||idx>=rows.length-1;
   const as=clear($('dAsg'));[['','未分配']].concat(REVIEWERS.map(r=>[r,r])).forEach(([v,t])=>as.append(h('option',{value:v},t)));as.value=S.assign[c.id]||'';$('dAsgWrap').hidden=!isLead();
+  as.disabled=!!S.detailSaving;
   renderMark(c);renderBody(c);
 }
-function draftOf(c){const l=labOf(c);if(S.draft[c.id])return S.draft[c.id];const sh=l?(l.should||''):'';return S.draft[c.id]={cat:l?l.cat:'',notes:l?l.notes:'',should:sh,shouldTouched:!!(l&&sh&&sh!==defShould(c,l.cat)),autoCat:false,k:l?(l.k||[]).slice():[],a:l?(l.a||[]).slice():[],touched:false};}
-function starTag(d){if(side(d.cat)==='star'&&!d.a.includes('变星言论被计入'))d.a.push('变星言论被计入');}
-function setCat(c,n){const d=draftOf(c);d.cat=d.cat===n?'':n;d.autoCat=false;d.touched=true;
-  if(d.shouldTouched&&d.should&&d.cat){const kv=cmpAct(c.huAct,d.should),sd=side(d.cat);if((sd==='k'&&kv==='对')||(['a','star','ok'].includes(sd)&&kv!=='对')){d.should='';d.shouldTouched=false;}}
-  if(!d.shouldTouched)d.should='';starTag(d);renderMark(c);}
-function setShould(c,a){const d=draftOf(c);
-  if(d.shouldTouched&&d.should===a){d.should='';d.shouldTouched=false;}else{d.should=a;d.shouldTouched=true;}
-  d.touched=true;const X=d.should;
-  if(X){const kv=cmpAct(c.huAct,X);
-    if(!d.cat||d.autoCat){const nc=catFromShould(c,X);d.cat=nc;d.autoCat=!!nc;}
-    else{const sd=side(d.cat);if((kv!=='对'&&sd!=='k'&&sd!=='tbd')||(kv==='对'&&sd==='k')){const nc=catFromShould(c,X);if(nc){d.cat=nc;d.autoCat=true;}}}}
-  else if(d.autoCat){d.cat='';d.autoCat=false;}
-  starTag(d);renderMark(c);}
-function dirBad(c,cat,v){if(cat==='人工宽松')return v.k==='偏重';if(cat==='人工严格')return v.k==='偏轻';if(cat==='AI严格'||cat==='AI宽松'){const r=cmpAct(c.aiAct,v.X);return cat==='AI严格'?r==='偏轻':r==='偏重';}return false;}
+function cloneLabel(x){return x?JSON.parse(JSON.stringify(x)):null;}
+function draftOf(c){const l=labOf(c);if(S.draft[c.id])return S.draft[c.id];return S.draft[c.id]={cat:l?l.cat:'',notes:l?l.notes:'',should:l?(l.should||''):'',shouldTouched:false,autoCat:false,k:l?(l.k||[]).slice():[],a:l?(l.a||[]).slice():[],reasons:l?(l.reasons||[]).slice():[],touched:false};}
+function categoryFor(c,X){return isBBc(c)?(cmpAct(c.huAct,X)==='对'?'客服对':'客服需调整'):(catFromShould(c,X)||'其他');}
+function setShould(c,a){if(S.detailSaving||lockedBy(c))return;const d=draftOf(c);d.should=a;d.shouldTouched=true;d.cat=categoryFor(c,a);d.autoCat=true;d.touched=true;renderMark(c);}
+function setPending(c){if(S.detailSaving||lockedBy(c))return;const d=draftOf(c);d.cat=d.cat==='待定'?'':'待定';d.should='';d.shouldTouched=true;d.touched=true;renderMark(c);}
+function setCat(c,n){const d=draftOf(c);toggle(d.reasons,n);d.touched=true;renderMark(c);}
+function setShouldBB(c,a){setShould(c,a);}
+function setTbdBB(c){setPending(c);}
 function toggle(arr,v){const i=arr.indexOf(v);if(i>=0)arr.splice(i,1);else arr.push(v);}
-/* 奔奔没有 AI：标注只判客服——点应处理为，和客服动作一样 = 客服对，不一样 = 客服需调整；拿不准点「待定」 */
-function setShouldBB(c,a){const d=draftOf(c);d.should=d.should===a?'':a;d.cat=d.should?(cmpAct(c.huAct,d.should)==='对'?'客服对':'客服需调整'):'';d.touched=true;renderMark(c);}
-function setTbdBB(c){const d=draftOf(c);d.cat=d.cat==='待定'?'':'待定';if(d.cat)d.should='';d.touched=true;renderMark(c);}
-function renderMarkBB(c){
-  const box=clear($('dMark'));const lab=S.labels[c.id];const d=draftOf(c);const v=verdicts(c,d.cat,d.should);
-  box.append(h('div',{class:'pre-line'},h('span',{class:'mark-status',style:'margin:0'},lab?('已保存 · '+lab.cat+'（'+lab.by+'，'+lab.at+'）'):'未标注'),S.assign[c.id]?h('span',{class:'muted small'},'分给 '+S.assign[c.id]):null,visibleFlags(c).map(f=>tag(f,/变星/.test(f)?'red':'warn')),mk('新增：奔奔只判客服这一边',false)));
-  const vt=x=>x==='对'?tag('对','normal'):x==='未定'?tag('未定','grey'):tag(x,'penalty');
-  box.append(h('div',{class:'sub',id:'shouldRow'},h('span',{class:'g'},'应处理为'),ACTS.map(a=>h('button',{type:'button',class:'tagbtn'+(d.should===a?' on':''),onclick:()=>setShouldBB(c,a)},a,a===c.huAct?h('small',null,'客服'):null)),
-    h('span',{class:'g gap'},'客服'),vt(v.k),h('span',{class:'g gap'},''),h('button',{type:'button',class:'cat'+(d.cat==='待定'?' on':''),id:'tbdBtn',onclick:()=>setTbdBB(c)},'待定')));
-  if(bad(v.k))box.append(h('div',{class:'sub'},h('span',{class:'g'},'客服问题'),kTagsFor(c).map(t=>h('button',{type:'button',class:'tagbtn'+(d.k.includes(t)?' on':''),onclick:()=>{toggle(d.k,t);d.touched=true;renderMark(c);}},t))));
-  const notes=h('input',{type:'text',id:'notes',placeholder:bad(v.k)?'给团队的说明（会进团队反馈）':'补充说明（选填）',oninput:e=>{d.notes=e.target.value;d.touched=true;}});notes.value=d.notes||'';
-  box.append(h('div',{class:'mark-row'},notes,h('button',{type:'button',disabled:!!lockedBy(c),onclick:()=>save(c,false)},'保存当前标注'),h('button',{type:'button',class:'primary',disabled:!!lockedBy(c),onclick:()=>save(c,true)},'保存并下一条')));
-  if(lockedBy(c))box.append(h('p',{class:'note',id:'lockedNote'},'这条分给了 '+lockedBy(c)+'，只有 '+lockedBy(c)+' 和负责人能改，你这里只能看'));
-  const au=S.audit[c.id]||[];
-  box.append(h('div',{class:'msg-line',id:'msgLine'}),h('details',{class:'plain'},h('summary',null,'修改记录（'+au.length+'）· Ctrl + Enter 保存并下一条'),au.length?h('ol',{class:'audit'},au.map(a=>h('li',null,a.at+'　'+a.by+'　'+a.text))):h('div',{class:'muted small'},'还没有记录')));
-}
+function reasonSettingsDirty(){return !!S.reasonSettings&&JSON.stringify(S.reasonSettings)!==JSON.stringify(S.reviewReasons);}
+function detailDirty(){return !!(current()&&S.draft[S.cur]&&S.draft[S.cur].touched);}
+function annotationPrompt(title,go,onSave,onDrop){S.annotationGo={go,onSave,onDrop};$('annotationLeaveTitle').textContent=title;$('annotationLeave').showModal();}
+function guardDetail(go){if(S.detailSaving){flash('正在保存，请等本条保存完成',true);return;}if(!detailDirty()){go();return;}const c=current();annotationPrompt('这一条还没保存',go,done=>save(c,false,{after:done}),()=>{delete S.draft[c.id];});}
+function closeDetail(){guardDetail(()=>$('detail').close());}
+function annotationStatus(c,d){const l=labOf(c);return h('div',{class:'pre-line'},h('span',{class:'mark-status',id:'markStatus'},S.detailSaving?'正在保存…':d.touched?'有未保存修改':l?'已保存 · '+l.cat+'（'+l.by+'，'+l.at+'）':'未标注'),S.assign[c.id]?h('span',{class:'muted small'},'分给 '+S.assign[c.id]):null,h('span',{class:'annotation-exec'},'执行结果：'+((c.hu||{}).exec||(c.pending?'待取证':'后台为空'))));}
+function annotationAudit(c){const au=S.audit[c.id]||[];return h('details',{class:'plain annotation-audit'},h('summary',null,'修改记录（'+au.length+'）'),au.length?h('ol',{class:'audit'},au.map(a=>h('li',null,a.at+'　'+a.by+'　'+a.text))):h('p',{class:'muted small'},'还没有记录'));}
+function renderMarkBB(c){renderMark(c);}
 function renderMark(c){
-  if(isBBc(c)){renderMarkBB(c);return;}
-  const box=clear($('dMark'));const lab=S.labels[c.id];const d=draftOf(c);const pc=preCat(c);
-  const eff=d.cat||(!lab?pc:'');const v=verdicts(c,eff,d.should);const fromPre=!d.cat&&!d.shouldTouched&&!!pc&&!lab;
-  box.append(h('div',{class:'pre-line'},h('span',{class:'mark-status',style:'margin:0'},lab?('已保存 · '+lab.cat+'（'+lab.by+'，'+lab.at+(lab.how==='采纳系统预判'?'，采纳预判':'')+'）'):'未标注'),S.assign[c.id]?h('span',{class:'muted small'},'分给 '+S.assign[c.id]):null,
-    h('span',{class:'muted small'},c.same?'抽检':'差异出在'),layerTag(c.pre.layer),pc?tag('预判：'+pc+(lab?'':'，直接保存＝采纳'),'warn'):null,visibleFlags(c).map(f=>tag(f,/变星/.test(f)?'red':'warn')),mk('改动：状态、差异出在、预判合成一行',true)));
-  const who=a=>[a===c.aiAct?'AI':'',a===c.huAct?'客服':''].filter(Boolean).join(' · ');
-  const vt=(x,isK)=>x==='对'?tag('对','normal'):x==='未定'?tag('未定','grey'):tag(x,'penalty');
-  box.append(h('div',{class:'sub',id:'shouldRow'},h('span',{class:'g'},'应处理为'),ACTS.map(a=>{const w=who(a);return h('button',{type:'button',class:'tagbtn'+(v.X===a?(fromPre?' pre':' on'):''),onclick:()=>setShould(c,a)},a,w?h('small',null,w):null);}),
-    h('span',{class:'g gap'},'客服'),vt(v.k,true),h('span',{class:'g'},'AI'),vt(v.a,false),dirBad(c,eff,v)?tag('和分类方向相反','red'):null,
-    lab&&lab.derived&&!d.touched&&(lab.should||(bad(v.k)&&(lab.k||[]).length)||(bad(v.a)&&(lab.a||[]).length))?h('span',{class:'derived'},'11-24～11-29 标注时没有应处理为和问题，按备注整理，可以改'):null,mk('新增：先定应处理为，客服和 AI 对不对自动出',false)));
-  const cats=h('div',{class:'cats'});
-  CAT_GROUPS.forEach(([g,names],gi)=>{cats.append(h('span',{class:'g'},g));names.concat(gi===CAT_GROUPS.length-1?S.extraCats:[]).forEach(n=>cats.append(h('button',{type:'button',class:'cat'+(d.cat===n?' on':'')+(!d.cat&&pc===n?' pre':''),title:CAT_DESC[n]||'',onclick:()=>setCat(c,n)},n)));});
-  box.append(cats);
-  if(bad(v.k))box.append(h('div',{class:'sub'},h('span',{class:'g'},'客服问题'),K_TAGS.concat(S.extraK).map(t=>h('button',{type:'button',class:'tagbtn'+(d.k.includes(t)?' on':''),onclick:()=>{toggle(d.k,t);d.touched=true;renderMark(c);}},t)),mk('新增：会进团队反馈',false)));
-  if(bad(v.a))box.append(h('div',{class:'sub'},h('span',{class:'g'},'AI 问题'),A_TAGS.concat(S.extraA).map(t=>h('button',{type:'button',class:'tagbtn'+(d.a.includes(t)?' on':''),onclick:()=>{toggle(d.a,t);d.touched=true;renderMark(c);}},t)),mk('新增',false)));
-  const notes=h('input',{type:'text',id:'notes',placeholder:bad(v.k)?'给团队的说明（会进团队反馈）':'补充说明（选填）',oninput:e=>{d.notes=e.target.value;d.touched=true;}});notes.value=d.notes||'';
-  box.append(h('div',{class:'mark-row'},notes,h('button',{type:'button',disabled:!!lockedBy(c),onclick:()=>save(c,false)},'保存当前标注'),h('button',{type:'button',class:'primary',disabled:!!lockedBy(c),onclick:()=>save(c,true)},'保存并下一条')));
-  if(lockedBy(c))box.append(h('p',{class:'note',id:'lockedNote'},'这条分给了 '+lockedBy(c)+'，只有 '+lockedBy(c)+' 和负责人能改，你这里只能看'));
-  const au=S.audit[c.id]||[];
-  box.append(h('div',{class:'msg-line',id:'msgLine'}),h('details',{class:'plain'},h('summary',null,'修改记录（'+au.length+'）· Ctrl + Enter 保存并下一条'),au.length?h('ol',{class:'audit'},au.map(a=>h('li',null,a.at+'　'+a.by+'　'+a.text))):h('div',{class:'muted small'},'还没有记录')));
+ const box=clear($('dMark')),d=draftOf(c),v=verdicts(c,d.cat,d.should),busy=!!S.detailSaving,locked=!!lockedBy(c);
+ $('dAsg').disabled=busy||!isLead();
+ box.append(annotationStatus(c,d));
+ const vt=x=>tag(x||'未定',x==='对'?'normal':!x||x==='未定'?'warn':'penalty');
+ const row=h('div',{class:'sub annotation-actions',id:'shouldRow'},h('span',{class:'g'},'应处理为'));
+ ACTS.forEach((a,i)=>{const who=[!isBBc(c)&&a===c.aiAct?'AI':'',a===c.huAct?'客服':''].filter(Boolean).join(' · ');row.append(h('button',{type:'button',class:'tagbtn'+(d.should===a&&d.cat!=='待定'?' on':''),'aria-pressed':String(d.should===a&&d.cat!=='待定'),disabled:busy||locked,onclick:()=>setShould(c,a)},a,who?h('small',null,who):null));});
+ row.append(h('button',{type:'button',id:'tbdBtn',class:'tagbtn'+(d.cat==='待定'?' on':''),'aria-pressed':String(d.cat==='待定'),disabled:busy||locked,onclick:()=>setPending(c)},'待定'),h('span',{class:'g gap'},'客服'),vt(v.k));
+ if(!isBBc(c))row.append(h('span',{class:'g'},'AI'),vt(v.a));box.append(row);
+ const notes=h('textarea',{rows:1,id:'notes',placeholder:bad(v.k)?'给团队的说明（会进团队反馈）':'补充说明（选填）','aria-label':'补充说明',disabled:busy||locked,maxlength:2000,oninput:e=>{d.notes=e.target.value;d.touched=true;const status=$('markStatus');if(status)status.textContent='有未保存修改';}});notes.value=d.notes||'';
+ const n=(d.reasons||[]).length+d.k.length+d.a.length;
+ box.append(h('div',{class:'mark-row annotation-save'},notes,h('button',{type:'button',disabled:busy||locked,onclick:()=>openReasons(c)},'补充原因'+(n?'（'+n+'）':'')),h('button',{type:'button',class:'annotation-fast',disabled:busy||locked||!canQuickCorrect(c),onclick:()=>quickCorrect(c)},'客服动作正确并下一条'),h('button',{type:'button',disabled:busy||locked,onclick:()=>save(c,false)},'保存当前标注'),h('button',{type:'button',class:'primary',disabled:busy||locked,onclick:()=>save(c,true)},'保存并下一条')));
+ if(locked)box.append(h('p',{class:'note',id:'lockedNote'},'这条分给了 '+lockedBy(c)+'，只有 '+lockedBy(c)+' 和负责人能改，你这里只能看'));
+ const shortcuts=h('details',{class:'plain annotation-shortcuts'},h('summary',null,'快捷键'),h('p',null,'1～4 选动作；0 待定；Ctrl + Enter 保存并下一条；Ctrl + Z 十秒内撤销'));
+ box.append(h('div',{class:'annotation-bottom'},h('div',{class:'msg-line',id:'msgLine',role:'status'}),shortcuts));renderDetailUndo();
 }
+function openReasons(c=current()){if(!c||lockedBy(c)||S.detailSaving)return;S.reasonSettings=null;renderReasons(c);$('reasonDialog').showModal();}
+function renderReasons(c=current()){
+ const d=draftOf(c),v=verdicts(c,d.cat,d.should),box=clear($('reasonBody'));
+ const chips=(values,arr)=>h('div',{class:'tagline'},values.map(t=>h('button',{type:'button',class:'tagbtn'+(arr.includes(t)?' on':''),'aria-pressed':String(arr.includes(t)),onclick:()=>{toggle(arr,t);d.touched=true;renderReasons(c);renderMark(c);}},t)));
+ box.append(h('section',{class:'annotation-section'},h('h3',null,'原因分类（选填）'),chips([...new Set(S.reviewReasons.concat(d.reasons||[]))],d.reasons)));
+ if(bad(v.k))box.append(h('section',{class:'annotation-section'},h('h3',null,'客服问题（选填）'),chips(kTagsFor(c),d.k)));
+ if(!isBBc(c)&&bad(v.a))box.append(h('section',{class:'annotation-section'},h('h3',null,'AI 问题（选填）'),chips(A_TAGS.concat(S.extraA),d.a)));
+ const note=h('textarea',{id:'reasonNote',rows:3,maxlength:2000,'aria-label':'补充说明',oninput:e=>{d.notes=e.target.value;d.touched=true;const n=$('notes');if(n)n.value=d.notes;}});note.value=d.notes||'';
+ const templates=NOTE_TEMPLATES.filter(t=>!isBBc(c)||!t.includes('AI'));
+ box.append(h('section',{class:'annotation-section'},h('h3',null,'常用备注'),h('div',{class:'tagline'},templates.map(t=>h('button',{type:'button',class:'tagbtn',onclick:()=>{if(!d.notes.includes(t)){const value=d.notes+(d.notes?'\n':'')+t;if(value.length>2000){flash('说明最多2000个字',true);return;}d.notes=value;}d.touched=true;note.value=d.notes;const n=$('notes');if(n)n.value=d.notes;}},t))),note));
+ if(isLead()){
+  const manage=h('details',{class:'plain annotation-manage',id:'reasonManage'},h('summary',null,'管理原因分类'));
+  const list=S.reasonSettings||S.reviewReasons.slice();const edit=()=>{if(!S.reasonSettings)S.reasonSettings=list.slice();return S.reasonSettings;};
+  const refresh=()=>{renderReasons(c);$('reasonManage').open=true;};
+  const name=h('input',{type:'text',id:'newReviewReason',placeholder:'输入新的原因分类',maxlength:60,'aria-label':'新的原因分类'});
+  const tip=text=>{$('reasonTip').textContent=text;};
+  manage.append(h('div',{class:'form-row'},name,h('button',{type:'button',onclick:()=>{const x=name.value.trim();if(!x)return;if(list.includes(x)){tip('已有同名分类');return;}if(list.length>=30){tip('原因分类最多30个');return;}edit().push(x);refresh();}},'新增')));
+  list.forEach((name,i)=>{const inp=h('input',{type:'text',value:name,maxlength:60,'aria-label':'原因分类名称 '+(i+1),oninput:e=>{edit()[i]=e.target.value;const b=$('reasonSettingsSave');if(b)b.disabled=false;const drop=$('reasonSettingsDrop');if(drop)drop.disabled=false;}});manage.append(h('div',{class:'form-row'},inp,h('button',{type:'button',onclick:()=>{const x=inp.value.trim();if(!x){tip('名称不能为空');return;}if(x!==name&&list.includes(x)){tip('已有同名分类');return;}edit()[i]=x;refresh();}},'保存名称'),h('button',{type:'button',class:'danger-text',onclick:()=>{S.reasonDelete={name,index:i,at:Date.now()};edit().splice(i,1);refresh();}},'删除')));});
+  if(S.reasonDelete&&Date.now()-S.reasonDelete.at<10000)manage.append(h('div',{class:'form-row'},'已删除“'+S.reasonDelete.name+'”',h('button',{type:'button',onclick:()=>{const u=S.reasonDelete;if(!u||Date.now()-u.at>=10000)return;if(!list.includes(u.name))edit().splice(u.index,0,u.name);S.reasonDelete=null;refresh();}},'撤销')));
+  manage.append(h('p',{id:'reasonTip',class:'msg-line',role:'status'}),h('div',{class:'form-row'},h('button',{type:'button',id:'reasonSettingsSave',class:'primary',disabled:!reasonSettingsDirty()||!!S.reasonSaving,onclick:()=>saveReasonSettings()},'保存原因分类'),h('button',{type:'button',id:'reasonSettingsDrop',disabled:!reasonSettingsDirty()||!!S.reasonSaving,onclick:()=>{S.reasonSettings=null;refresh();}},'放弃修改')));
+  if(S.reasonSaving){const disable=e=>{if('disabled' in e)e.disabled=true;for(const child of Array.from(e.children||[]))disable(child);};disable(manage);}
+  box.append(manage);
+ }
+}
+function saveReasonSettings(done){
+ if(!isLead()||S.reasonSaving)return;if(!reasonSettingsDirty()){if(done)done();return;}
+ const values=S.reasonSettings.map(x=>x.trim());if(values.some(x=>!x)||new Set(values).size!==values.length){const t=$('reasonTip');if(t)t.textContent='名称不能为空或重复';return;}S.reasonSaving=true;renderReasons();
+ persistUi('修改标注原因分类',()=>{S.reviewReasons=values;S.reasonSettings=null;S.reasonSaving=false;renderReasons();if(done)done();},(err,terminal)=>{if(terminal){S.reasonSaving=false;renderReasons();const manage=$('reasonManage');if(manage)manage.open=true;}const tip=$('reasonTip');if(tip)tip.textContent='未保存：'+err;},{reviewReasons:values});
+}
+function closeReasons(){const go=()=>{$('reasonDialog').close();S.reasonSettings=null;renderMark(current());};if(S.reasonSaving){const t=$('reasonTip');if(t)t.textContent='正在保存，请稍等';return;}if(reasonSettingsDirty()){annotationPrompt('原因分类还没保存',go,done=>saveReasonSettings(done),()=>{S.reasonSettings=null;});return;}go();}
 function flash(t,err){const m=$('msgLine');if(m){m.textContent=t;m.className='msg-line'+(err?' err':'');}}
 function nextTodo(from){const cs=filtered();if(!cs.length)return null;const start=from?cs.findIndex(c=>c.id===from.id):-1;for(let k=1;k<=cs.length;k++){const c=cs[(start+k+cs.length)%cs.length];if(status(c)==='todo'&&(!from||c.id!==from.id))return c;}return null;}
-function save(c,next){
-  {const lk=lockedBy(c);if(lk){flash('这条分给了 '+lk+'，只有 '+lk+' 和负责人能改',true);return;}}
-  const d=draftOf(c);let cat=d.cat,how='选择';const pc=preCat(c);const bbc=isBBc(c);
-  if(!cat&&pc){cat=pc;how='采纳系统预判';}
-  if(!cat){flash(bbc?'先点应处理为，拿不准点待定':(d.should?'这一条还要选一个分类':'先点应处理为或分类'),true);return;}
-  const v=verdicts(c,cat,d.should);const prev=S.labels[c.id];
-  const rec={cat,notes:d.notes||'',by:S.me,at:now(),how,should:v.X||'',k:bad(v.k)?d.k.slice():[],a:bad(v.a)?d.a.slice():[],derived:false};
-  if(!bbc&&prev&&prev.derived&&!d.touched&&prev.cat===cat){rec.derived=true;rec.k=prev.k.slice();rec.a=prev.a.slice();rec.should=prev.should;}
-  S.labels[c.id]=rec;if(!S.assign[c.id]&&!isLead())S.assign[c.id]=S.me;
-  const v2=verdicts(c,rec.cat,rec.should);
-  S.audit[c.id].push({at:now(),by:S.me,text:(prev?'修订：'+prev.cat+' → '+cat:'保存：'+cat)+(how==='采纳系统预判'?'（采纳预判）':'')+(v2.X?'；应处理为 '+v2.X:'')+'；客服 '+v2.k+(bbc?'':' · AI '+v2.a)+(rec.k.length?'；客服问题 '+rec.k.join('、'):'')+(rec.a.length?'；AI 问题 '+rec.a.join('、'):'')+(rec.notes?'；说明：'+rec.notes:'')});
-  delete S.draft[c.id];
-  persist('/api/labels',{items:[{id:c.id,label:rec,assign:S.assign[c.id]||'',audit:lastAudit(c.id)}]});
-  renderDesk();renderHero();renderStats();renderGroups();renderQc();renderProb();renderQcHist();renderRecords();renderAssign();renderResults();renderHistory();renderFb();
-  if(next){const nx=nextTodo(c);if(nx){openDetail(nx.id);flash('上一条已保存：'+cat);return;}renderDetail();flash('已保存：'+cat+'。当前筛选下没有未标的了');return;}
-  renderDetail();flash('已保存到共享记录：'+cat);
+function canQuickCorrect(c){return !c.pending&&ACTS.includes(c.huAct);}
+function quickCorrect(c=current()){if(!canQuickCorrect(c)){flash('证据待补，请先核对证据或标待定',true);return false;}return save(c,true,{correct:true});}
+function save(c,next,options={}){
+ if(!c||S.detailSaving)return false;const lk=lockedBy(c);if(lk){flash('这条分给了 '+lk+'，只有 '+lk+' 和负责人能改',true);return false;}
+ const d=draftOf(c),effective=options.correct?{...d,should:c.huAct,cat:categoryFor(c,c.huAct)}:d;
+ if(options.correct&&!canQuickCorrect(c)){flash('证据待补，请先核对证据或标待定',true);return false;}
+ const pending=effective.cat==='待定';if(!pending&&!ACTS.includes(effective.should)){flash('请先选择应处理动作，拿不准可选待定',true);return false;}
+ const cat=pending?'待定':effective.shouldTouched===false&&labOf(c)&&!options.correct&&effective.cat?effective.cat:categoryFor(c,effective.should);
+ const v=verdicts(c,cat,pending?'':effective.should),prev=cloneLabel(labOf(c)),prevAssign=S.assign[c.id]||'',before=cloneLabel(d);
+ const rec={cat,notes:effective.notes||'',by:S.me,at:now(),how:options.correct?'快捷确认客服':'选择',should:pending?'':effective.should,k:bad(v.k)?effective.k.slice():[],a:!isBBc(c)&&bad(v.a)?effective.a.slice():[],reasons:(effective.reasons||[]).slice(),derived:false};
+ const text=(prev?'修订：'+prev.cat+' → '+cat:'保存：'+cat)+(rec.should?'；应处理为 '+rec.should:'')+'；客服 '+v.k+(isBBc(c)?'':' · AI '+v.a)+(rec.reasons.length?'；原因 '+rec.reasons.join('、'):'')+(rec.k.length?'；客服问题 '+rec.k.join('、'):'')+(rec.a.length?'；AI 问题 '+rec.a.join('、'):'')+(rec.notes?'；说明：'+rec.notes:'');
+ const assign=prevAssign||(!isLead()?S.me:'');
+ S.detailSaving={id:c.id};renderMark(c);flash('正在保存…');
+ persist('/api/labels',{items:[{id:c.id,label:rec,assign,audit:text.length>2000?text.slice(0,1988)+'（详见标注）':text}]},j=>{
+  rec.at=j.at||rec.at;S.labels[c.id]=rec;S.assign[c.id]=assign;S.audit[c.id].push({at:rec.at,by:S.me,text});delete S.draft[c.id];S.detailSaving=null;
+  S.detailLast=c.id;S.detailUndo={id:c.id,prev,prevAssign,before,saved:cloneLabel(rec),rev:j.rev,expires:Date.now()+10000};
+  afterLabels();renderDetailUndo();
+  if(options.after){renderDetail();options.after();return;}
+  if(next){const nx=nextTodo(c);if(nx){openDetail(nx.id,true);flash('上一条已保存：'+cat);return;}}
+  renderDetail();flash('已保存：'+cat+(next?'。当前筛选下没有未标的了':''));
+ },(err,terminal)=>{if(terminal){S.detailSaving=null;renderMark(c);}flash('未保存成功：'+err+(terminal?'，输入已保留':'，输入已保留，正在重试'),true);});
+ return true;
 }
-function renderBody(c){if(isBBc(c))renderBodyBB(c);else if(c.p==='new')renderBodyNew(c);else renderBodyOld(c);}
+function labelContent(l){if(!l)return null;return JSON.stringify([l.cat,l.notes||'',l.how||'',l.should||'',l.k||[],l.a||[],l.reasons||[],!!l.derived]);}
+function undoDetailSave(){
+ const u=S.detailUndo;if(!u||u.expires<Date.now()||S.detailSaving)return false;const c=DATA.cases.find(x=>x.id===u.id);
+ if(!c||lockedBy(c)||labelContent(S.labels[u.id])!==labelContent(u.saved)){S.detailUndo=null;renderDetailUndo();flash('这条已被别人修改，请重新打开核对',true);return false;}
+ const previous=cloneLabel(u.prev),assign=!isLead()&&previous&&!u.prevAssign?(S.assign[u.id]||S.me):u.prevAssign;
+ const item={id:u.id,label:previous,assign,audit:'撤销上一笔详情保存，恢复为'+(previous?previous.cat:'未标注'),expectedLabel:u.saved};if(!CLOUD&&u.rev!=null)item.expectedRev=u.rev;
+ S.detailSaving={id:u.id};renderMark(current());flash('正在撤销…');
+ persist('/api/labels',{items:[item]},j=>{if(previous){previous.by=S.me;previous.at=j.at||now();S.labels[u.id]=previous;}else delete S.labels[u.id];S.assign[u.id]=assign;S.audit[u.id].push({at:j.at||now(),by:S.me,text:item.audit});S.draft[u.id]=cloneLabel(u.before);S.detailSaving=null;S.detailUndo=null;S.detailLast=null;afterLabels();openDetail(u.id,true);renderDetailUndo();flash('已撤销上一笔保存，下一条草稿仍保留');},(err,terminal)=>{if(terminal){S.detailSaving=null;S.detailUndo=null;renderMark(current());}flash('撤销未成功：'+err,true);});
+ return true;
+}
+function renderDetailUndo(){const bar=$('detailUndo');if(!bar)return;const u=S.detailUndo,can=u&&u.expires>Date.now();bar.hidden=!S.detailLast;if(bar.hidden)return;$('detailUndoText').textContent=can?'上一条已保存 · '+Math.ceil((u.expires-Date.now())/1000)+' 秒内可撤销':'上一条已保存 · 可打开修改';$('detailUndoBtn').hidden=!can;$('detailReviewBtn').hidden=!!can;$('detailUndoBtn').disabled=!!S.detailSaving;$('detailReviewBtn').disabled=!!S.detailSaving;}
+function renderBody(c){if(isBBc(c))renderBodyBB(c);else if(c.p==='new')renderBodyNew(c);else renderBodyOld(c);$('dBody').append(annotationAudit(c));}
 /* 奔奔的详情：举报原文与处理 → GM 原聊天 → 客服引用 → 同组 → 基本信息（没有 AI 的三块） */
 function renderBodyBB(c){
   const body=clear($('dBody'));const u=c.hu;
@@ -1543,13 +1611,13 @@ function renderBodyBB(c){
   b1.append(h('div',{class:'chain',style:'border-top:0;padding-top:0;margin-top:'+(k==='speech'?'4px':'12px')},c.speak?h('span',null,'发言 ',h('b',null,c.speak)):null,h('span',null,'被举报 ',h('b',null,c.rt||'—')),k!=='speech'&&c.ty?h('span',null,'举报类型 ',h('b',null,c.ty)):null,amtSpan(c),c.xStar?tag('全星号','red'):null));
   b1.append(h('div',{class:'act space'},h('span',null,'客服处理'),h('b',null,c.huAct),h('small',null,'原值 '+c.huRaw),h('div',{class:'line'},h('b',null,c.h),' · '+tn(c.team)+' · 处理 ',h('b',null,c.ht||'—'),'　举报后 '+lagText(c.lag)),h('div',{class:'line',style:'border-top:0;padding-top:0;margin-top:2px'},'执行结果：'+(execShort(c,true)||(c.pending?'待取证':(k==='speech'?'后台为空':'—')))+(u.prior!=null?'　此前处理 '+u.prior+' 次':''))));
   body.append(m1);
-  if(k==='speech'){const rows=c.rows;const cnt={all:rows.length,star:rows.filter(r=>r.f&16).length,kf:rows.filter(r=>r.kf).length};
+  if(k==='speech'){const rows=c.rows;const cnt={key:keyEvidenceIndices(c).size,all:rows.length,star:rows.filter(r=>r.f&16).length,kf:rows.filter(r=>r.kf).length};
   const [m2,b2]=module('GM 原聊天（'+rows.length+' 句）',true,mk('新增',false));m2.id='modCtx';
   const seg=h('span',{class:'segw',id:'cmpSeg'});refreshSegBB(c,seg,cnt);
-  b2.append(h('div',{class:'ctx-tools'},seg,searchBox(c,'gm'),h('span',{class:'muted small'},'GM 原聊天 '+((c.gw||{}).f||'—')+' ～ '+((c.gw||{}).t||'—')+' · '+fmt(c.chatN)+' 句'+(c.chatN>rows.length?'（只列举报原句往前 150 句和变星、被引用的）':''))),h('div',{id:'tl-gm'}));
+  b2.append(h('div',{class:'ctx-tools'},seg,searchBox(c,'gm'),h('span',{class:'muted small'},gmAwaitingEvidence(c)?'GM 原聊天待取证':'GM 原聊天 '+((c.gw||{}).f||'—')+' ～ '+((c.gw||{}).t||'—')+' · '+fmt(c.chatN)+' 句'+(c.chatN>rows.length?'（只列举报原句往前 150 句和变星、被引用的）':''))),h('div',{id:'tl-gm'}));
   body.append(m2);fillGm(c);
   const km=kqMasked(c);
-  const [m4,b4]=module('客服引用（'+c.kq.length+' 句'+(km?' · 变星 '+km:'')+'）',true);
+  const [m4,b4]=module('客服引用（'+c.kq.length+' 句'+(km?' · 变星 '+km:'')+'）',false);
   const kfBox=qrowsBox('处理备注里贴的发言',c.kq,'处理备注里没有贴发言',c,'kf');
   if(u.remark)kfBox.append(h('details',{class:'plain space'},h('summary',null,'处理备注原文'),h('div',{class:'text small'},u.remark)));
   b4.append(kfBox);body.append(m4);}
@@ -1558,15 +1626,24 @@ function renderBodyBB(c){
   b9.append(kv([['举报ID',c.rid],['被举报用户ID',c.uid],['渠道',c.ch],['举报类型',c.ty],['储值',c.amtTxt],c.q?['充值档',c.q]:null]));
   body.append(m9);
 }
-function refreshSegBB(c,seg,cnt){const mode=S.ctxMode[c.id]||'all';[['all','全部'],['star','变星'],['kf','客服引用']].forEach(([k,t])=>{if(k!=='all'&&!cnt[k])return;seg.append(h('button',{type:'button',class:mode===k?'on':'',onclick:()=>{S.ctxMode[c.id]=k;fillGm(c);clear(seg);refreshSegBB(c,seg,cnt);}},t+' '+cnt[k]));});}
+function hasEvidenceMark(v){return Array.isArray(v)?v.length>0:!!v;}
+function gmAwaitingEvidence(c){const st=(c.evidenceState||{}).chat,g=c.gw||{};return st==='待取证'||(!st&&c.pending&&c.chatN==null&&!g.f&&!g.t);}
+function keyEvidenceIndices(c){const rows=c.p==='new'?(c.ctx||[]):(c.rows||[]),keep=new Set();
+  const around=i=>{if(!Number.isInteger(i)||i<0||i>=rows.length)return;for(let j=Math.max(0,i-1);j<=Math.min(rows.length-1,i+1);j++)keep.add(j);};
+  rows.forEach((r,i)=>{if(c.p==='new'?(r.rep||r.vis||hasEvidenceMark(r.hl)||hasEvidenceMark(r.kf)):((r.f&1)||(r.f&16)||hasEvidenceMark(r.ai)||hasEvidenceMark(r.kf)))around(i);});
+  (c.ev||[]).concat(c.kq||[]).forEach(e=>{const i=c.p==='new'&&e.ref?rows.findIndex(r=>r.id===e.ref):e.row;around(i);});
+  if(!keep.size)rows.forEach((_,i)=>keep.add(i));return keep;
+}
+function evidenceScope(box,n,total,mode){box.append(h('p',{class:'muted small space'},'当前显示 '+n+' / '+total+' 句'+(mode==='key'?'；关键句含前后各一句，可切“全部”查看。':'')));}
+function refreshSegBB(c,seg,cnt){const mode=S.ctxMode[c.id]||'key';[['key','关键证据'],['all','全部'],['star','变星'],['kf','客服引用']].forEach(([k,t])=>{if(!['key','all'].includes(k)&&!cnt[k])return;seg.append(h('button',{type:'button',class:mode===k?'on':'','aria-pressed':mode===k,onclick:()=>{S.ctxMode[c.id]=k;fillGm(c);clear(seg);refreshSegBB(c,seg,cnt);}},t+' '+cnt[k]));});}
 function fillGm(c){
-  const box=$('tl-gm');if(!box)return;clear(box);const q=(S.ctxQ[c.id+'|gm']||'').trim();const mode=S.ctxMode[c.id]||'all';let n=0;
+  const box=$('tl-gm');if(!box)return;clear(box);const q=(S.ctxQ[c.id+'|gm']||'').trim();const mode=S.ctxMode[c.id]||'key',keys=keyEvidenceIndices(c);let n=0;
   const wrap=h('div',{class:'mtab'},h('div',{class:'mrow head'},h('span',null,'时间'),h('span',null,'发言'),h('span',null,'GM 状态'),h('span',null,'引用')));
   c.rows.forEach((r,i)=>{
-    if(mode==='star'&&!(r.f&16))return;if(mode==='kf'&&!r.kf)return;if(q&&(r.x||'').indexOf(q)<0)return;n++;
-    wrap.append(h('div',{class:'mrow'+((r.f&1)?' rep':'')+((r.f&16)?' star':''),id:'g-'+c.id+'-'+i},h('span',{class:'t'},r.t||''),h('span',{class:'x'},(r.f&1)?tag('举报原句','review'):null,(r.f&1)?' ':null,markMulti(r.x,[[r.kf,'kf'],[q?[q]:[],'q']])),h('span',{class:'st'},(r.f&16)?h('span',{class:'tag red',title:'GM 状态 '+(r.raw||'')},'变星'):h('span',{class:'ok'},'正常发出')),h('span',{class:'rf'},r.kf?tag('客服引用',''):null)));
+    if(mode==='key'&&!keys.has(i))return;if(mode==='star'&&!(r.f&16))return;if(mode==='kf'&&!r.kf)return;if(q&&(r.x||'').indexOf(q)<0)return;n++;
+    wrap.append(h('div',{class:'mrow'+((r.f&1)?' rep':'')+((r.f&16)?' star':''),id:'g-'+c.id+'-'+i},h('span',{class:'t'},r.t||''),h('span',{class:'x'},(r.f&1)?tag('举报原句','review'):null,(r.f&1)?' ':null,markMulti(r.x,[[r.kf,'kf'],[q?[q]:[],'q']])),h('span',{class:'st'},(r.f&16)?h('span',{class:'tag red',title:'GM 状态 '+(r.raw||'')},'变星'):h('span',{class:'ok'},'正常发出')),h('span',{class:'rf'},r.kf?tag('客服引用','normal'):null)));
   });
-  if(n)box.append(wrap);else box.append(h('p',{class:'muted space'},c.rows.length?'没有符合的句子':(c.pending?'GM 原聊天'+'（待取证：插件接上后自动补）':'GM 原聊天为空')));
+  if(n)box.append(wrap);else box.append(h('p',{class:'muted space'},c.rows.length?'没有符合的句子':(c.pending?'GM 原聊天'+'（待取证：插件接上后自动补）':'GM 原聊天为空')));evidenceScope(box,n,c.rows.length,mode);
 }
 function qrowsBox(title,items,emptyText,c,kind){
   const box=h('div',null,h('h3',null,title));
@@ -1586,25 +1663,25 @@ function renderBodyNew(c){
   b1.append(h('div',{class:'compare space'},h('div',{class:'act'},h('span',null,'AI 建议'),h('b',null,c.aiAct),h('small',null,(c.aiRaw&&c.aiRaw!==c.aiAct?'原值 '+c.aiRaw+' · ':'')+a.version)),h('div',{class:'act hu'},h('span',null,'客服处理'),h('b',null,c.huAct),h('small',null,'原值 '+c.huRaw),h('div',{class:'line'},'反馈 ',h('b',null,c.ht||'—'),' · 这份导出没带处理人'))));
   b1.append(kv([['客服反馈原因',u.fb||'未填写']]));
   body.append(m1);
-  const rows=c.ctx;const cnt={all:rows.length,vis:rows.filter(m=>m.vis).length,cite:rows.filter(m=>(m.hl&&m.hl.length)||(m.kf&&m.kf.length)).length};
+  const rows=c.ctx;const cnt={key:keyEvidenceIndices(c).size,all:rows.length,vis:rows.filter(m=>m.vis).length,cite:rows.filter(m=>(m.hl&&m.hl.length)||(m.kf&&m.kf.length)).length};
   const [m2,b2]=module('检测输入（'+rows.length+' 句）',true,mk('改动：挪到第二块，和引用对上',true));m2.id='modCtx';
-  const seg=h('span',{class:'segw',id:'cmpSeg'});[['all','全部'],['cite','被引用'],['vis','对外显示不同']].forEach(([k,t])=>seg.append(h('button',{type:'button',class:(S.ctxMode[c.id]||'all')===k?'on':'',onclick:()=>{S.ctxMode[c.id]=k;renderBodyNew(c);const md=$('modCtx');if(md)md.open=true;}},t+' '+cnt[k])));
+  const seg=h('span',{class:'segw',id:'cmpSeg'});[['key','关键证据'],['all','全部'],['cite','被引用'],['vis','对外显示不同']].forEach(([k,t])=>seg.append(h('button',{type:'button',class:(S.ctxMode[c.id]||'key')===k?'on':'','aria-pressed':(S.ctxMode[c.id]||'key')===k,onclick:()=>{S.ctxMode[c.id]=k;renderBodyNew(c);const md=$('modCtx');if(md)md.open=true;}},t+' '+cnt[k])));
   b2.append(h('div',{class:'ctx-tools'},seg,searchBox(c,'ctx'),h('span',{class:'muted small'},'这批没有 GM 原聊天')),h('div',{id:'tl-ctx'}));body.append(m2);fillCtx(c);
-  const [m3,b3]=module('AI 怎么判的',true,mk('改动：说明和规则合在一块',true));
+  const [m3,b3]=module('AI 怎么判的',false,mk('改动：说明和规则合在一块',true));
   b3.append(kv([['AI 结论',a.verdict],['程度',(a.grade||'—')+(a.count!=null?' · '+a.count+' 条表达':'')],['本条',c.amtTxt],['理由',a.reason||'（AI 没有给出理由）']]));
   (a.rules||[]).forEach(r=>b3.append(h('div',{class:'message'},h('h3',null,r.id+' · '+(r.act||'')),h('p',{class:'text'},r.cond||''),h('p',{class:'muted small space'},(r.exp||'')+(r.exp?' · ':'')+'来源 '+(r.src||'—')))));
   body.append(m3);
   const kq=c.kq||[];const stars=c.ev.filter(e=>e.star).length;
-  const [m4,b4]=module('引用（AI '+c.ev.length+' 句'+(stars?' · 变星 '+stars:'')+'，客服贴的 '+kq.length+' 句）',true,mk('改动：一句一行，点定位跳到上面那句',true));
+  const [m4,b4]=module('引用（AI '+c.ev.length+' 句'+(stars?' · 变星 '+stars:'')+'，客服贴的 '+kq.length+' 句）',false,mk('改动：一句一行，点定位跳到上面那句',true));
   b4.append(h('div',{class:'qlist'},qrowsBox('AI 引用证据',c.ev,'AI 本轮没有给出引用证据',c,'ai'),qrowsBox('客服在反馈原因里贴的发言',kq,'客服反馈原因里没有贴发言',c,'kf')));
   body.append(m4);
   const [m9,b9]=module('举报基本信息',false);
   b9.append(kv([['举报ID',c.rid],['被举报用户ID',c.uid],['渠道',c.ch],['举报类型',c.ty],['储值',c.amtTxt],['方向',c.dir]]));
   body.append(m9);
 }
-function evTag(e,c){if(e.s==='m')return tag('变星','red');if(e.s==='p')return tag('正常发出','');if(e.row==null&&e.t&&c.rt&&e.t>c.rt)return tag('举报之后说的','grey');if(e.row==null)return tag('没找到原句','grey');const r=c.rows[e.row];if(r&&(r.f&64))return gwTag(c);return tag('GM 里没找到','warn');}
-function gwTag(c){const g=c.gw||{};return h('span',{class:'tag',title:'GM 原聊天现在只取了 '+(g.f||'—')+' ～ '+(g.t||'—')+'（举报前 72 小时），这句在外面'},'GM 没取这段');}
-function cmpCount(c){const rows=c.rows;return {all:rows.length,star:rows.filter(r=>r.f&16).length,cite:rows.filter(r=>r.ai||r.kf).length,notai:rows.filter(r=>!(r.f&2)).length,nofetch:rows.filter(r=>r.f&64).length,nogm:rows.filter(r=>(r.f&8)&&!(r.f&64)).length};}
+function evTag(e,c){if(e.s==='m')return tag('变星','red');if(e.s==='p')return tag('正常发出','');if(e.row==null&&e.t&&c.rt&&e.t>c.rt)return tag('举报之后说的','grey');if(e.row==null)return tag('没找到原句','grey');const r=c.rows[e.row];if(gmAwaitingEvidence(c))return tag('待取证','warn');if(r&&(r.f&64))return gwTag(c);return tag('GM 里没找到','warn');}
+function gwTag(c){const g=c.gw||{};return h('span',{class:'tag',title:'GM 原聊天实际取证范围 '+(g.f||'—')+' ～ '+(g.t||'—')+'，这句在范围外'},'GM 没取这段');}
+function cmpCount(c){const rows=c.rows;return {key:keyEvidenceIndices(c).size,all:rows.length,star:rows.filter(r=>r.f&16).length,cite:rows.filter(r=>r.ai||r.kf).length,notai:rows.filter(r=>!(r.f&2)).length,nofetch:rows.filter(r=>r.f&64).length,nogm:rows.filter(r=>(r.f&8)&&!(r.f&64)).length};}
 function renderBodyOld(c){
   const body=clear($('dBody'));const a=c.ai,u=c.hu;const rid=(a.rules||[]).map(r=>r.id).filter(Boolean).join('、');
   const [m1,b1]=module('举报原文与处理对照',true,mk('改动：原文、动作、时间合在一块，不再重复',true));
@@ -1616,13 +1693,13 @@ function renderBodyOld(c){
   const cnt=cmpCount(c);const rows=c.rows;
   const [m2,b2]=module('AI 上下文 × GM 原聊天（'+rows.length+' 句）',true,mk('改动：一句一行，后面写对没对上、谁引用了',true));m2.id='modCtx';
   const seg=h('span',{class:'segw',id:'cmpSeg'});refreshSeg(c,seg,cnt);
-  b2.append(h('div',{class:'ctx-tools'},seg,searchBox(c,'cmp'),h('span',{class:'muted small'},'GM 原聊天 '+((c.gw||{}).f||'—')+' ～ '+((c.gw||{}).t||'—')+' · '+c.chatN+' 句（AI 窗口外只列变星和被引用的）')));
+  b2.append(h('div',{class:'ctx-tools'},seg,searchBox(c,'cmp'),h('span',{class:'muted small'},gmAwaitingEvidence(c)?'GM 原聊天待取证':'GM 原聊天 '+((c.gw||{}).f||'—')+' ～ '+((c.gw||{}).t||'—')+' · '+fmt(c.chatN)+' 句（AI 窗口外只列变星和被引用的）')));
   b2.append(h('div',{id:'tl-cmp'}));body.append(m2);fillCmp(c);
-  const [m3,b3]=module('AI 怎么判的',true,mk('改动：说明和规则合在一块',true));
+  const [m3,b3]=module('AI 怎么判的',false,mk('改动：说明和规则合在一块',true));
   b3.append(kv([['AI 结论',a.verdict],['程度 / 类型',[a.grade,a.type].filter(Boolean).join(' · ')||'—'],['命中规则',(rid||'—')+' · '+c.aiRaw],['动作说明',a.ruleTxt||(c.pending?'（待取证：插件接上后自动补）':'（后台没有动作说明）')],['理由',a.reason||(c.pending?'（待取证：插件接上后自动补）':'（AI 没有给出理由）')],a.recheck?['重检','后台标记已重检']:null]));
   body.append(m3);
   const em=evMasked(c),km=kqMasked(c);
-  const [m4,b4]=module('引用（AI '+c.ev.length+' 句'+(em?' · 变星 '+em:'')+'，客服 '+c.kq.length+' 句'+(km?' · 变星 '+km:'')+'）',true,mk('改动：一句一行，点定位跳到上面那句',true));
+  const [m4,b4]=module('引用（AI '+c.ev.length+' 句'+(em?' · 变星 '+em:'')+'，客服 '+c.kq.length+' 句'+(km?' · 变星 '+km:'')+'）',false,mk('改动：一句一行，点定位跳到上面那句',true));
   const kfBox=qrowsBox('客服引用（处理备注里贴的发言）',c.kq,'处理备注里没有贴发言',c,'kf');
   if(u.remark)kfBox.append(h('details',{class:'plain space'},h('summary',null,'处理备注原文'),h('div',{class:'text small'},u.remark)));
   b4.append(h('div',{class:'qlist'},qrowsBox('AI 引用证据',c.ev,'AI 本轮没有给出引用证据',c,'ai'),kfBox));
@@ -1632,35 +1709,36 @@ function renderBodyOld(c){
   b9.append(kv([['举报ID',c.rid],['被举报用户ID',c.uid],['渠道',c.ch],['举报类型',c.ty],['储值',c.amtTxt],c.q?['充值档',c.q]:null,c.smp?['抽样层',c.smp.stratum+'（N='+c.smp.N+'，n='+c.smp.n+'，权重 '+c.smp.w+'）']:null,['方向',c.dir]]));
   body.append(m9);
 }
-function refreshSeg(c,seg,cnt){const mode=S.ctxMode[c.id]||'all';[['all','全部'],['star','变星'],['cite','被引用'],['notai','AI 没看到'],['nofetch','GM 没取这段'],['nogm','GM 里没找到']].forEach(([k,t])=>{if(k!=='all'&&!cnt[k])return;seg.append(h('button',{type:'button',class:mode===k?'on':'',onclick:()=>{S.ctxMode[c.id]=k;fillCmp(c);clear(seg);refreshSeg(c,seg,cnt);}},t+' '+cnt[k]));});}
+function refreshSeg(c,seg,cnt){const mode=S.ctxMode[c.id]||'key';[['key','关键证据'],['all','全部'],['star','变星'],['cite','被引用'],['notai','AI 没看到'],['nofetch','GM 没取这段'],['nogm','GM 里没找到']].forEach(([k,t])=>{if(!['key','all'].includes(k)&&!cnt[k])return;seg.append(h('button',{type:'button',class:mode===k?'on':'','aria-pressed':mode===k,onclick:()=>{S.ctxMode[c.id]=k;fillCmp(c);clear(seg);refreshSeg(c,seg,cnt);}},t+' '+cnt[k]));});}
 function fillCmp(c){
-  const box=$('tl-cmp');if(!box)return;clear(box);const q=(S.ctxQ[c.id+'|cmp']||'').trim();const mode=S.ctxMode[c.id]||'all';let n=0;
+  const box=$('tl-cmp');if(!box)return;clear(box);const q=(S.ctxQ[c.id+'|cmp']||'').trim();const mode=S.ctxMode[c.id]||'key',keys=keyEvidenceIndices(c);let n=0;
   const wrap=h('div',{class:'mtab'},h('div',{class:'mrow head'},h('span',null,'时间'),h('span',null,'发言'),h('span',null,'和 GM 原聊天对上了吗'),h('span',null,'引用')));
   c.rows.forEach((r,i)=>{
-    if(mode==='star'&&!(r.f&16))return;if(mode==='cite'&&!(r.ai||r.kf))return;if(mode==='notai'&&(r.f&2))return;if(mode==='nofetch'&&!(r.f&64))return;if(mode==='nogm'&&!((r.f&8)&&!(r.f&64)))return;
+    if(mode==='key'&&!keys.has(i))return;if(mode==='star'&&!(r.f&16))return;if(mode==='cite'&&!(r.ai||r.kf))return;if(mode==='notai'&&(r.f&2))return;if(mode==='nofetch'&&!(r.f&64))return;if(mode==='nogm'&&!((r.f&8)&&!(r.f&64)))return;
     if(q&&(r.x||'').indexOf(q)<0&&(r.gx||'').indexOf(q)<0)return;n++;
     const star=(r.f&16)?h('span',{class:'tag red',title:'GM 状态 '+(r.raw||'')},'变星'):null;
     let st;
-    if((r.f&2)&&(r.f&4))st=star?[star]:[h('span',{class:'ok'},'对上')];
-    else if(!(r.f&2))st=[tag((r.f&32)?'AI 没看到 · 窗口外':'AI 没看到',''),star];
+    if(gmAwaitingEvidence(c))st=[tag('待取证','warn')];
     else if(r.f&64)st=[gwTag(c)];
+    else if((r.f&2)&&(r.f&4))st=star?[star]:[h('span',{class:'ok'},'对上')];
+    else if(!(r.f&2))st=[tag((r.f&32)?'AI 没看到 · 窗口外':'AI 没看到',''),star];
     else st=[tag('GM 里没找到','warn')];
-    const rf=[r.ai?tag('AI 引用',''):null,r.kf?tag('客服引用',''):null];
+    const rf=[r.ai?tag('AI 引用','warn'):null,r.kf?tag('客服引用','normal'):null];
     wrap.append(h('div',{class:'mrow'+((r.f&1)?' rep':'')+((r.f&16)?' star':'')+(!(r.f&2)?' notai':''),id:'r-'+c.id+'-'+i},h('span',{class:'t'},r.t||''),h('span',{class:'x'},(r.f&1)?tag('举报原句','review'):null,(r.f&1)?' ':null,markMulti(r.x,[[r.ai,''],[r.kf,'kf'],[q?[q]:[],'q']]),r.gx?h('span',{class:'gx'},'GM 原文：'+r.gx+(r.gt?'（'+r.gt+'）':'')):(r.gt?h('span',{class:'gx'},'GM 时间 '+r.gt):null)),h('span',{class:'st'},st),h('span',{class:'rf'},rf)));
   });
-  if(n)box.append(wrap);else box.append(h('p',{class:'muted space'},c.rows.length?'没有符合的句子':(c.pending?'AI 上下文、GM 原聊天（待取证：插件接上后自动补）':'没有符合的句子')));
+  if(n)box.append(wrap);else box.append(h('p',{class:'muted space'},c.rows.length?'没有符合的句子':(c.pending?'AI 上下文、GM 原聊天（待取证：插件接上后自动补）':'没有符合的句子')));evidenceScope(box,n,c.rows.length,mode);
 }
 function searchBox(c,kind){const k=c.id+'|'+kind;const inp=h('input',{type:'search',class:'mod-search',placeholder:'在这里查文字',oninput:e=>{S.ctxQ[k]=e.target.value;kind==='ctx'?fillCtx(c):kind==='gm'?fillGm(c):fillCmp(c);}});inp.value=S.ctxQ[k]||'';return inp;}
 function fillCtx(c){
-  const box=$('tl-ctx');if(!box)return;clear(box);const q=(S.ctxQ[c.id+'|ctx']||'').trim();const mode=S.ctxMode[c.id]||'all';let n=0;
+  const box=$('tl-ctx');if(!box)return;clear(box);const q=(S.ctxQ[c.id+'|ctx']||'').trim();const mode=S.ctxMode[c.id]||'key',keys=keyEvidenceIndices(c);let n=0;
   const wrap=h('div',{class:'mtab'},h('div',{class:'mrow head'},h('span',null,'时间'),h('span',null,'发言'),h('span',null,'对外显示'),h('span',null,'引用')));
-  c.ctx.forEach(m=>{
+  c.ctx.forEach((m,i)=>{
     const cited=m.hl&&m.hl.length,kf=m.kf&&m.kf.length;
-    if(mode==='cite'&&!(cited||kf))return;if(mode==='vis'&&!m.vis)return;
+    if(mode==='key'&&!keys.has(i))return;if(mode==='cite'&&!(cited||kf))return;if(mode==='vis'&&!m.vis)return;
     if(q&&(m.x||'').indexOf(q)<0&&(m.vis||'').indexOf(q)<0)return;n++;
-    wrap.append(h('div',{class:'mrow'+(m.rep?' rep':'')+(m.vis?' star':''),id:'m-'+c.id+'-'+m.id},h('span',{class:'t'},(m.t||'').slice(5)),h('span',{class:'x'},m.rep?tag('举报锚点','review'):null,m.rep?' ':null,markMulti(m.x,[[m.hl,''],[m.kf,'kf'],[q?[q]:[],'q']]),m.exc?h('span',{class:'gx'},'已排除'):null),h('span',{class:'st'},m.vis?[tag('不同','red'),h('span',{class:'gx'},m.vis)]:h('span',{class:'muted small'},'同原文')),h('span',{class:'rf'},cited?tag('AI 引用',''):null,kf?tag('客服贴了',''):null)));
+    wrap.append(h('div',{class:'mrow'+(m.rep?' rep':'')+(m.vis?' star':''),id:'m-'+c.id+'-'+m.id},h('span',{class:'t'},(m.t||'').slice(5)),h('span',{class:'x'},m.rep?tag('举报锚点','review'):null,m.rep?' ':null,markMulti(m.x,[[m.hl,''],[m.kf,'kf'],[q?[q]:[],'q']]),m.exc?h('span',{class:'gx'},'已排除'):null),h('span',{class:'st'},m.vis?[tag('不同','red'),h('span',{class:'gx'},m.vis)]:h('span',{class:'muted small'},'同原文')),h('span',{class:'rf'},cited?tag('AI 引用','warn'):null,kf?tag('客服贴了','normal'):null)));
   });
-  if(n)box.append(wrap);else box.append(h('p',{class:'muted space'},c.ctx.length?'没有符合的发言':'AI 当时的上下文为空'));
+  if(n)box.append(wrap);else box.append(h('p',{class:'muted space'},c.ctx.length?'没有符合的发言':(c.pending?'AI 当时的上下文（待取证）':'AI 当时的上下文为空')));evidenceScope(box,n,c.ctx.length,mode);
 }
 function locate(c,e){
   let target=null;
@@ -1681,14 +1759,14 @@ function exportAnalysis(){
 }
 function exportCsv(){
   if(isBB()){exportCsvBB();return;}
-  const head=['产品','批次','样本类型','序号','举报ID','UID','团队','处理客服','发言时间','举报时间','AI检测时间','客服处理时间','渠道','举报类型','举报内容','AI动作','AI原始建议','AI程度','AI理由','命中规则','规则说明','AI引用证据（逐句·GM状态）','客服引用（逐句·GM状态）','客服处理','客服原始结果','执行结果','客服反馈原因','系统预判·差异出在','系统预判·依据','系统预判·建议分类','分配给','标注分类','应处理为','客服判定','AI判定','客服问题','AI问题','补充说明','标注人','标注时间'];
+  const head=['产品','批次','样本类型','序号','举报ID','UID','团队','处理客服','发言时间','举报时间','AI检测时间','客服处理时间','渠道','举报类型','举报内容','AI动作','AI原始建议','AI程度','AI理由','命中规则','规则说明','AI引用证据（逐句·GM状态）','客服引用（逐句·GM状态）','客服处理','客服原始结果','执行结果','客服反馈原因','系统预判·差异出在','系统预判·依据','系统预判·建议分类','分配给','标注分类','应处理为','客服判定','AI判定','客服问题','AI问题','原因分类','补充说明','标注人','标注时间'];
   const stx=e=>e.s==='m'||e.star?'变星':(e.s==='p'?'正常发出':'');
-  download('举报处理质检_无尽冬日_'+B().name.replace(/[ ·～]/g,'')+'_明细.csv',head,filtered().map(c=>{const l=S.labels[c.id]||{};const v=vOf(c);const rt=c.p==='new'?(c.ai.rules||[]).map(r=>r.id+'：'+(r.cond||'').replace(/\n/g,' ')).join('；'):(c.ai.ruleTxt||'');return ['无尽冬日',B().name,c.same?'一致':'差异',c.seq,c.rid,c.uid,c.team?tn(c.team):'',c.h||'',c.speak||'',c.rt,c.dt||'',c.ht,c.ch,c.ty,c.x,c.aiAct,c.aiRaw,c.ai.grade,c.ai.reason,(c.ai.rules||[]).map(r=>r.id).join('、'),rt,c.ev.map((e,i)=>(i+1)+'. '+(e.x||e.t)+(stx(e)?'（'+stx(e)+'）':'')).join('\n'),(c.kq||[]).map((e,i)=>(i+1)+'. '+e.x+(stx(e)?'（'+stx(e)+'）':'')).join('\n'),c.huAct,c.huRaw,c.hu.exec||'',c.hu.fb||'',c.pre.layer,c.pre.why,preCat(c),S.assign[c.id]||'',l.cat||'',v?v.X:'',v?v.k:'',v?v.a:'',kProbs(c).join('、'),(l.a||[]).join('、'),l.notes||'',l.by||'',l.at||''];}));
+  download('举报处理质检_无尽冬日_'+B().name.replace(/[ ·～]/g,'')+'_明细.csv',head,filtered().map(c=>{const l=S.labels[c.id]||{};const v=vOf(c);const rt=c.p==='new'?(c.ai.rules||[]).map(r=>r.id+'：'+(r.cond||'').replace(/\n/g,' ')).join('；'):(c.ai.ruleTxt||'');return ['无尽冬日',B().name,c.same?'一致':'差异',c.seq,c.rid,c.uid,c.team?tn(c.team):'',c.h||'',c.speak||'',c.rt,c.dt||'',c.ht,c.ch,c.ty,c.x,c.aiAct,c.aiRaw,c.ai.grade,c.ai.reason,(c.ai.rules||[]).map(r=>r.id).join('、'),rt,c.ev.map((e,i)=>(i+1)+'. '+(e.x||e.t)+(stx(e)?'（'+stx(e)+'）':'')).join('\n'),(c.kq||[]).map((e,i)=>(i+1)+'. '+e.x+(stx(e)?'（'+stx(e)+'）':'')).join('\n'),c.huAct,c.huRaw,c.hu.exec||'',c.hu.fb||'',c.pre.layer,c.pre.why,preCat(c),S.assign[c.id]||'',l.cat||'',v?v.X:'',v?v.k:'',v?v.a:'',kProbs(c).join('、'),(l.a||[]).join('、'),(l.reasons||[]).join('、'),l.notes||'',l.by||'',l.at||''];}));
 }
 function exportCsvBB(){
-  const head=['产品','批次','序号','类型','举报ID','UID','团队','处理客服','发言时间','举报时间','客服处理时间','渠道','举报类型','被举报人充值','举报内容','被举报昵称（举报时）','客服引用（逐句·GM状态）','客服处理','客服原始结果','执行结果','分配给','标注','应处理为','客服判定','客服问题','补充说明','标注人','标注时间'];
+  const head=['产品','批次','序号','类型','举报ID','UID','团队','处理客服','发言时间','举报时间','客服处理时间','渠道','举报类型','被举报人充值','举报内容','被举报昵称（举报时）','客服引用（逐句·GM状态）','客服处理','客服原始结果','执行结果','分配给','标注','应处理为','客服判定','客服问题','原因分类','补充说明','标注人','标注时间'];
   const stx=e=>e.s==='m'?'变星':(e.s==='p'?'正常发出':'');
-  download('举报处理质检_奔奔王国_'+B().name+'_明细.csv',head,filtered().map(c=>{const l=S.labels[c.id]||{};const v=vOf(c);return ['奔奔王国',B().name,c.seq,KINDS[kindOf(c)],c.rid,c.uid,c.team?tn(c.team):'',c.h||'',c.speak||'',c.rt,c.ht,c.ch,c.ty,c.amt==null?'':Math.round(c.amt),c.x,c.nick||'',(c.kq||[]).map((e,i)=>(i+1)+'. '+e.x+(stx(e)?'（'+stx(e)+'）':'')).join('\n'),c.huAct,c.huRaw,c.hu.exec||'',S.assign[c.id]||'',l.cat||'',v?v.X:'',v?v.k:'',kProbs(c).join('、'),l.notes||'',l.by||'',l.at||''];}));
+  download('举报处理质检_奔奔王国_'+B().name+'_明细.csv',head,filtered().map(c=>{const l=S.labels[c.id]||{};const v=vOf(c);return ['奔奔王国',B().name,c.seq,KINDS[kindOf(c)],c.rid,c.uid,c.team?tn(c.team):'',c.h||'',c.speak||'',c.rt,c.ht,c.ch,c.ty,c.amt==null?'':Math.round(c.amt),c.x,c.nick||'',(c.kq||[]).map((e,i)=>(i+1)+'. '+e.x+(stx(e)?'（'+stx(e)+'）':'')).join('\n'),c.huAct,c.huRaw,c.hu.exec||'',S.assign[c.id]||'',l.cat||'',v?v.X:'',v?v.k:'',kProbs(c).join('、'),(l.reasons||[]).join('、'),l.notes||'',l.by||'',l.at||''];}));
 }
 function exportTeam(t){download('举报处理质检反馈_'+PNAME[prod()]+'_'+tn(t)+'_'+B().name.replace(/[ ·～]/g,'')+'.csv',['团队','客服','举报ID','举报时间','客服处理时间','举报原文','客服处理','应处理为','客服问题','说明','质检','质检时间'],problemsOf(t).map(c=>{const l=labOf(c);const v=vOf(c);return [tn(c.team),c.h,c.rid,c.rt,c.ht,c.x,c.huRaw,v.X,kProbs(c).join('、'),l.notes,l.by,l.at];}));}
 
@@ -1712,19 +1790,32 @@ $('scSave').addEventListener('click',()=>{const go=S.pendingGo;S.pendingGo=null;
 $('scDrop').addEventListener('click',()=>{const go=S.pendingGo;S.pendingGo=null;$('sampConfirm').close();if(S.pendingKind==='roster'){rdReset();renderAdmin();}else{S.sampDraft=null;renderSamp();}if(go)go();});
 $('scKeep').addEventListener('click',()=>{S.pendingGo=null;$('sampConfirm').close();renderHero();});
 $('sampConfirm').addEventListener('close',()=>{if(S.pendingGo){S.pendingGo=null;renderHero();}});
-if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('beforeunload',e=>{if(sampDirty()||rosterDirty()){e.preventDefault();e.returnValue='';}});
-$('dClose').addEventListener('click',()=>$('detail').close());
+if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('beforeunload',e=>{if(sampDirty()||rosterDirty()||reasonSettingsDirty()||S.detailSaving||SYNC.q.length||Object.values(S.draft).some(d=>d.touched)){e.preventDefault();e.returnValue='';}});
+$('dClose').addEventListener('click',closeDetail);
+$('detail').addEventListener('cancel',e=>{e.preventDefault();closeDetail();});
+$('reasonClose').addEventListener('click',closeReasons);
+$('reasonDialog').addEventListener('cancel',e=>{e.preventDefault();closeReasons();});
+$('detailUndoBtn').addEventListener('click',undoDetailSave);
+$('detailReviewBtn').addEventListener('click',()=>{if(S.detailLast)openDetail(S.detailLast);});
+$('annotationKeep').addEventListener('click',()=>{if(S.detailSaving||S.reasonSaving)return;S.annotationGo=null;$('annotationLeave').close();});
+$('annotationDrop').addEventListener('click',()=>{const p=S.annotationGo;if(!p||S.detailSaving||S.reasonSaving)return;p.onDrop();S.annotationGo=null;$('annotationLeave').close();p.go();});
+$('annotationSave').addEventListener('click',()=>{const p=S.annotationGo;if(!p||S.detailSaving||S.reasonSaving)return;p.onSave(()=>{S.annotationGo=null;$('annotationLeave').close();p.go();});});
+$('annotationLeave').addEventListener('cancel',e=>{if(S.detailSaving||S.reasonSaving)e.preventDefault();else S.annotationGo=null;});
 $('selAll').addEventListener('change',e=>{const page=pageRows().filter(c=>status(c)==='todo'&&!lockedBy(c));if(e.target.checked)page.forEach(c=>S.sel.add(c.id));else page.forEach(c=>S.sel.delete(c.id));renderRecords();});
 /* 12-16（三）详情开着时点左边空白处关闭；按下和松开都在空白处才算（拖选文字松开在外面不关） */
 function closeOnBackdrop(dlg){let down=false;const out=e=>{if(e.target!==dlg)return false;if(typeof dlg.getBoundingClientRect!=='function'||e.clientX==null)return true;const r=dlg.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;};
-  dlg.addEventListener('mousedown',e=>{down=out(e);});dlg.addEventListener('click',e=>{if(down&&out(e))dlg.close();down=false;});}
+  dlg.addEventListener('mousedown',e=>{down=out(e);});dlg.addEventListener('click',e=>{if(down&&out(e))closeDetail();down=false;});}
 closeOnBackdrop($('detail'));
 $('detail').addEventListener('close',()=>{maybeReload();});
 $('dPrev').addEventListener('click',()=>{const rows=filtered();const i=rows.findIndex(x=>x.id===S.cur);if(i>0)openDetail(rows[i-1].id);});
 $('dNext').addEventListener('click',()=>{const rows=filtered();const i=rows.findIndex(x=>x.id===S.cur);if(i>=0&&i<rows.length-1)openDetail(rows[i+1].id);});
 $('dAsg').addEventListener('change',e=>{const c=current();if(!c)return;S.assign[c.id]=e.target.value;const text=e.target.value?'改派给 '+e.target.value:'撤回分配';S.audit[c.id].push({at:now(),by:S.me,text});persist('/api/assign',{items:[{id:c.id,who:e.target.value,audit:text}]});renderStats();renderRecords();renderAssign();renderMark(c);});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&$('detail').open){const c=current();if(c){e.preventDefault();save(c,true);}}});
-window.__app={rosterDiffs,rosterDirty,applyRoster,TEAMS,ROSTER,newVersion,maybeReload,renderDesk,startMine,syncBadge,CLOUD,persist,SYNC,poll,applyChanges,startUpload,NB,markNormal,execShort,S,DATA,renderAll,openDetail,save,current,locate,exportCsv,filtered,status,fbText,doAssign,sampleStats,sampPlan,sampDiffs,switchProd,guardLeave,showView};
+document.addEventListener('keydown',e=>{if(!$('detail').open||$('reasonDialog').open||$('annotationLeave').open||e.isComposing||S.detailSaving)return;const c=current();if(!c)return;const input=e.target&&(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||e.target.isContentEditable);
+  if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();save(c,true);return;}if(input)return;
+  if((e.ctrlKey||e.metaKey)&&String(e.key).toLowerCase()==='z'){if(S.detailUndo&&S.detailUndo.expires>Date.now()){e.preventDefault();undoDetailSave();}return;}
+  if(e.ctrlKey||e.metaKey||e.altKey)return;if(/^[1-4]$/.test(e.key)){e.preventDefault();setShould(c,ACTS[Number(e.key)-1]);}else if(e.key==='0'){e.preventDefault();setPending(c);}});
+if(typeof setInterval==='function')setInterval(renderDetailUndo,500);
+window.__app={rosterDiffs,rosterDirty,applyRoster,TEAMS,ROSTER,newVersion,maybeReload,renderDesk,startMine,syncBadge,CLOUD,persist,SYNC,poll,applyChanges,startUpload,NB,markNormal,execShort,S,DATA,renderAll,openDetail,save,current,locate,exportCsv,filtered,status,fbText,doAssign,sampleStats,sampPlan,sampDiffs,switchProd,guardLeave,showView,verdicts,setShould,draftOf,quickCorrect,undoDetailSave,openReasons,setPending,closeReasons,saveReasonSettings,keyEvidenceIndices,cmpCount,gmAwaitingEvidence,fillCmp,fillCtx,fillGm};
 if(!isLead()){S.f.asg=S.me;S.view='desk';}
 /* 自动刷新回来（换了新版本）：回到刷新前看的期次、页面、筛选、每页条数（2 分钟内有效） */
 try{const k=JSON.parse(sessionStorage.getItem('rq:keep')||'null');sessionStorage.removeItem('rq:keep');
@@ -1734,7 +1825,7 @@ renderAll();syncBadge();
 
 </script>
 <script>
-/* 云上页面 0.3.6 */
+/* 云上页面 0.3.7 */
 // 云上页面的启动：从链接 # 后面拿钥匙 → 统一登录 → 读腾讯云存储里的 index.bin / data.bin（浏览器里解密、解压）→ 叠上同事在云上的改动
 // → 交给同一份 Demo 页面（page.js）。页面上的保存写成加密条目放回云上；每 20 秒列一次目录拉同事的改动。
 // 负责人电脑开着时会把云上的改动收进库；电脑关着也不影响这里看、标。
@@ -1822,12 +1913,18 @@ renderAll();syncBadge();
     const audit = (base.audit[id] || []).slice();
     const hist = (obj && Array.isArray(obj.hist) ? obj.hist : []).filter(e => e && e.eid && !base.seen.has(e.eid)).sort((a, b) => a.ts - b.ts);
     for (const e of hist) {
-      if (Object.prototype.hasOwnProperty.call(e, 'label') && Number(e.ts) > lt) { label = e.label ? Object.assign({}, e.label, { by: e.by || '', at: fmt(e.ts) }) : null; lt = Number(e.ts); }
+      if (Object.prototype.hasOwnProperty.call(e, 'label') && Number(e.ts) > lt) {
+        const next = e.label ? Object.assign({}, e.label, { by: e.by || '', at: fmt(e.ts) }) : null;
+        if (next && !Object.prototype.hasOwnProperty.call(e.label, 'reasons')) next.reasons = label && label.reasons || [];
+        label = next; lt = Number(e.ts);
+      }
       if (Object.prototype.hasOwnProperty.call(e, 'assign') && Number(e.ts) > at) { who = e.assign || ''; at = Number(e.ts); }
       if (e.text) audit.push({ at: fmt(e.ts), by: e.by || '', text: e.text, eid: e.eid });
     }
     return { label, who, audit };
   }
+  const labelContentKey = l => l && l.cat ? JSON.stringify({ cat: String(l.cat), notes: String(l.notes || ''), how: String(l.how || ''), should: String(l.should || ''),
+    k: (l.k || []).map(String), a: (l.a || []).map(String), reasons: (l.reasons || []).map(String), derived: !!l.derived }) : 'null';
   function effectiveSent() {
     const out = Object.assign({}, base.sent), t = Object.assign({}, base.ts.sent);
     const obj = objs.get('sent');
@@ -1862,14 +1959,19 @@ renderAll();syncBadge();
     return got;
   }
   // 读-改-写一个对象：先取云上最新的，追加这一条，再加密写回（同一张单两个人几乎同时保存，后保存的为准）
-  async function appendEntry(name, entry) {
+  async function appendEntry(name, entry, guard) {
     const k = P + 'ev/' + name + '.bin';
     const gsig = name === 'sent' ? IDX.get.sent : name === 'ui' ? IDX.get.ui : IDX.get.ev[name];
     const psig = () => name === 'sent' ? IDX.put.sent : name === 'ui' ? IDX.put.ui : IDX.put.ev[name];
     if (!gsig || !psig()) throw Object.assign(new Error('这张单不在云上的这一份里，刷新页面再试'), { status: 409 });
     let obj = null;
-    try { const r = await getJson(url(k, IDX.get.t, gsig), k); if (r.status === 200) obj = r.data; } catch { /* 读不到就当新的 */ }
+    try { const r = await getJson(url(k, IDX.get.t, gsig), k); if (r.status === 200) obj = r.data; else if (guard && r.status !== 404) throw new Error('读取最新标注失败，请稍后重试'); } catch (e) { if (guard) throw e; /* 普通写入沿用现有新建逻辑 */ }
     obj = obj && Array.isArray(obj.hist) ? obj : { v: 1, id: name, hist: [] };
+    if (guard) {
+      // 先叠上刚读到的云上条目，再比较；不能只拿负责人电脑上次发布的快照判断。
+      objs.set(name, obj);
+      if (labelContentKey(effectiveCase(name).label) !== labelContentKey(guard.expectedLabel)) throw Object.assign(new Error('这条已被别人修改，请重新打开核对'), { status: 400 });
+    }
     obj.hist.push(entry); if (obj.hist.length > CFG.histMax) obj.hist = obj.hist.slice(-CFG.histMax);
     const body = await seal(te.encode(JSON.stringify(obj)), k);
     const put = () => fetch(url(k, IDX.put.t, psig()), { method: 'PUT', body, headers: { 'Content-Type': 'application/octet-stream' } });
@@ -1892,7 +1994,7 @@ renderAll();syncBadge();
             const e = Object.assign({ eid: rid(), ts: now, text: it.audit || '' }, who);
             if (it.label !== undefined) e.label = it.label;
             if (Object.prototype.hasOwnProperty.call(it, 'assign')) e.assign = it.assign;
-            await appendEntry(it.id, e);
+            await appendEntry(it.id, e, Object.prototype.hasOwnProperty.call(it, 'expectedLabel') ? { expectedLabel: it.expectedLabel } : null);
           }
           return reply(200, { ok: true });
         }
@@ -1909,7 +2011,7 @@ renderAll();syncBadge();
         const out = { rev: since + 1, labels: {}, assign: {}, audit: {}, sent: {} };
         for (const n of got) {
           if (n === 'sent') out.sent = effectiveSent();
-          else if (n === 'ui') { /* 页面设置要刷新页面才用上 */ BACKEND.newData = true; }
+          else if (n === 'ui') { out.ui = effectiveUi(); BACKEND.newData = true; }
           else { const c = effectiveCase(n); out.labels[n] = c.label; out.assign[n] = c.who; out.audit[n] = c.audit; }
         }
         changeRev = out.rev;
