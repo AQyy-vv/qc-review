@@ -373,7 +373,7 @@ html:has(#detail[open]){overflow:hidden}
 </div>
 <div class="view" id="vAdmin" hidden>
 <section class="panel" id="adminPanel"></section>
-<section class="panel"><h2>口径</h2><p id="population"></p><div id="kouDr"><p class="muted small space">每条判两件事：客服处理得对不对、AI 判得对不对，都拿“应处理为”去比。动作分四类：不处罚、警告、处罚、人工二审；人工二审是流程动作，不排轻重。</p><p class="muted small space">客服的成绩只看质检结果（需调整 ÷ 已质检），不拿“与 AI 不一致率”算；不一致率来自全量，只用来校准 AI，也不等于 AI 错误率。抽检 = 和 AI 不一致的样本 + 一致的样本；差异样本按“方向 × 充值档”分层，分类按抽样权重还原。</p><p class="muted small space">“系统预判”和“按备注整理”是程序算的，单独标出，不当成人工结论，标注的人可以直接改。变星：GM 记录里两个审核结果有一个不是 pass 就算。新版 AI 试跑的规则原文来自“处罚建议调整261203”。</p></div><div id="kouBb" hidden><p class="muted small space">奔奔没有 AI，每条只判客服处理得对不对：先定“应处理为”，再和客服的动作比。言论、昵称、头像三类举报在同一份举报后台导出里，按类型分开抽、分开看，判法一样。动作分四类：不处罚、警告、处罚、人工二审；人工二审是流程动作，不排轻重。</p><p class="muted small space">客服的成绩只看质检结果（需调整 ÷ 已质检）。按「抽检设置」分配言论、昵称、头像的名额，先满足每个客服的最低抽检量，再按类型随机抽取。聊天原文本日志仅按被举报 UID 查询，可能跨频道；审核接口结果不能直接确认游戏内是否变星。</p></div><p class="muted small space" id="sampRule"></p><footer class="space" id="privacy"></footer></section>
+<section class="panel"><h2>口径</h2><p id="population"></p><div id="kouDr"><p class="muted small space">每条判两件事：客服处理得对不对、AI 判得对不对，都拿“应处理为”去比。动作分四类：不处罚、警告、处罚、人工二审；人工二审是流程动作，不排轻重。</p><p class="muted small space">客服的成绩只看质检结果（需调整 ÷ 已质检），不拿“与 AI 不一致率”算；不一致率来自全量，只用来校准 AI，也不等于 AI 错误率。抽检 = 和 AI 不一致的样本 + 一致的样本；差异样本按“方向 × 充值档”分层，分类按抽样权重还原。</p><p class="muted small space">“系统预判”和“按备注整理”是程序算的，单独标出，不当成人工结论，标注的人可以直接改。变星：GM 记录里两个审核结果有一个不是 pass 就算。</p></div><div id="kouBb" hidden><p class="muted small space">奔奔没有 AI，每条只判客服处理得对不对：先定“应处理为”，再和客服的动作比。言论、昵称、头像三类举报在同一份举报后台导出里，按类型分开抽、分开看，判法一样。动作分四类：不处罚、警告、处罚、人工二审；人工二审是流程动作，不排轻重。</p><p class="muted small space">客服的成绩只看质检结果（需调整 ÷ 已质检）。按「抽检设置」分配言论、昵称、头像的名额，先满足每个客服的最低抽检量，再按类型随机抽取。聊天原文本日志仅按被举报 UID 查询，可能跨频道；审核接口结果不能直接确认游戏内是否变星。</p></div><p class="muted small space" id="sampRule"></p><div class="space" id="weeklyGuide"></div><footer class="space" id="privacy"></footer></section>
 </div>
 </main>
 <dialog id="detail" aria-labelledby="dTitle"><header class="drawer-head"><div class="drawer-title"><div><span class="tag">举报详情 · 质检</span><h2 id="dTitle"></h2></div><button type="button" id="dClose" aria-label="关闭举报详情">关闭</button></div><div class="pager" style="margin-top:8px"><span id="dPos"></span><div><label class="small muted" id="dAsgWrap">分配给 <select id="dAsg"></select></label><button type="button" id="dPrev">上一条</button><button type="button" id="dNext">下一条</button></div></div><div class="mark" id="dMark"></div></header><div id="dBody" class="drawer-body"></div><div id="detailUndo" class="annotation-undo" hidden role="status"><span id="detailUndoText"></span><button type="button" id="detailUndoBtn">撤销并回到上一条</button><button type="button" id="detailReviewBtn">打开上一条</button></div></dialog>
@@ -818,6 +818,8 @@ const ST={todo:['未标',''],undecided:['待定','warn'],done:['已标','normal'
 const stTag=c=>tag(ST[status(c)][0],ST[status(c)][1]);
 const ACT_CLS={'不处罚':'normal','警告':'warn','处罚':'penalty','人工二审':'review'};
 const actTag=(a,raw)=>tag(raw||a,ACT_CLS[a]||'');
+const HUMAN_ACT={'不处罚':'未违规','警告':'警告信','处罚':'违规','人工二审':'提交Asana'};
+function humanActTag(c){const e=actTag(c.huAct,HUMAN_ACT[c.huAct]||c.huAct||c.huRaw||'待核对');if(c.huRaw)e.setAttribute('title','原始处理结果：'+c.huRaw);return e;}
 function layerCls(l){return '';}
 const layerTag=l=>tag(l,layerCls(l));
 function preCat(c){if(!c.pre.cat)return '';if(c.p!=='new'&&c.pre.layer.indexOf('二审门槛')>=0&&!S.preOn.ershen)return '';if(c.p==='new'&&!S.preOn.qiwei)return '';return c.pre.cat;}
@@ -844,12 +846,14 @@ function sampleStats(list){const lab=list.filter(c=>labOf(c));const done=lab.fil
 function amtSpan(c){if(c.amt==null||/缺失|未知/.test(c.amtTxt||''))return h('span',null,c.amtTxt||'充值 —');return h('span',null,'被举报人充值 ',h('b',null,fmt(Math.round(c.amt))+' 元'),c.q?h('span',{class:'muted'},' · '+c.q):null);}
 const amtShort=c=>c.amt==null||/缺失|未知/.test(c.amtTxt||'')?(c.amtTxt||''):'充值 '+fmt(Math.round(c.amt));
 const xText=c=>{const k=kindOf(c);if(isBBc(c)&&k==='nick')return '昵称「'+(c.nick||'')+'」';if(isBBc(c)&&k==='avatar')return '头像';return (c.x||'').replace(/\s+/g,' ').trim();};
-/* 12-16（四）执行结果“当前已处理1次,发送邮件,禁言3D”写成“禁言 3 天 · 发邮件 · 此前 1 次” */
+/* 两产品的客服处理都用短动作标签，具体执行原文另作摘要；详情和导出保留原文。 */
+function executionPrior(c){const prior=(c.hu||{}).prior;if(prior!=null)return prior;const p=String((c.hu||{}).exec||'').match(/已处理\s*(\d+)\s*次/);return p?Number(p[1]):null;}
 function execShort(c,noCount){const ex=((c.hu||{}).exec||'').trim(),error=isBBc(c)?'':String((c.hu||{}).executionError||'').trim();if(!ex)return error?'后台异常：'+error:'';
-  if(isBBc(c))return noCount&&c.hu.prior!=null?ex.replace(/^(?:当前)?已处理\s*\d+\s*次\s*[,，、]\s*/,''):ex;
-  const out=[];const m=ex.match(/禁言\s*(\d+)\s*([DdHhMm天时分])/),permanent=/永久/.test(ex);
-  if(permanent)out.push('永久禁言');else if(m)out.push('禁言 '+m[1]+' '+({D:'天',d:'天',天:'天',H:'小时',h:'小时',时:'小时',M:'分钟',m:'分钟',分:'分钟'}[m[2]]||m[2]));
-  if(/发送邮件/.test(ex))out.push(m||permanent||error?'发邮件':'只发邮件');if(!noCount){const p=ex.match(/已处理\s*(\d+)\s*次/);if(p)out.push('此前 '+p[1]+' 次');}return (out.join(' · ')||ex)+(error?' · 后台异常：'+error:'');}
+  const out=[];const m=ex.match(/禁言\s*(\d+)\s*(天|小时|分钟|[DdHhMm时分])/),permanent=/永久/.test(ex);
+  if(permanent)out.push('永久禁言');else if(m)out.push('禁言 '+m[1]+' '+({D:'天',d:'天',天:'天',H:'小时',h:'小时',时:'小时',小时:'小时',M:'分钟',m:'分钟',分:'分钟',分钟:'分钟'}[m[2]]||m[2]));
+  if(/发送邮件/.test(ex))out.push(m||permanent||error?'发邮件':'只发邮件');if(!noCount){const prior=executionPrior(c);if(prior!=null)out.push('此前 '+prior+' 次');}
+  const actionOnly=/^(?:未违规|不处罚|警告信|警告|违规|处罚|提交\s*Asana|Asana|人工二审)$/i.test(ex);
+  return (out.join(' · ')||(actionOnly&&!noCount?'':ex))+(error?' · 后台异常：'+error:'');}
 function executionEmpty(c){
   if(isBBc(c))return c.pending?'待取证':'后台为空';
   const state=(c.evidenceState||{}).execution;
@@ -883,9 +887,34 @@ function renderHero(){
   const nextScope=scopedProducts().length?'下次抽检：'+Object.keys(PNAME).map(g=>PNAME[g]+'：'+teamScope(g)).join('；')+'。':'';
   const rates=sp.mode==='sum'?'合计处理量的 '+sp.all.lo+'%～'+sp.all.hi+'%':'冬日 '+sp.dr.lo+'%～'+sp.dr.hi+'%、奔奔 '+sp.bb.lo+'%～'+sp.bb.hi+'%';
   $('sampRule').textContent=nextScope+'每周共抽 '+fmt(sp.cap)+' 条，冬日 : 奔奔 = '+partsTxt(sp.mix,['dr','bb'])+'（冬日 '+fmt(pl.dr.q)+' 条、奔奔 '+fmt(pl.bb.q)+' 条）。按比例（'+rates+'）不足时补到目标，超过时按目标抽。某类不足先从同产品其他类型补，整个产品不足时剩余名额'+SAMP_LEFT[sp.left]+'。'+mixTxt;
+  renderWeeklyGuide();
   $('privacy').textContent='内部数据：玩家号码、聊天原文和处理结果只在质检里用，别外传。';
   const ae=$('analysisExportBtn');if(ae){ae.hidden=!isLead();ae.disabled=CLOUD||!b.periodId;ae.title=CLOUD?pcOnly('导出整批分析数据'):'';}
   $('exportBtn').hidden=!isLead();
+}
+function renderWeeklyGuide(){
+  const box=$('weeklyGuide');if(!box)return;clear(box);
+  const rows=[
+    ['负责人准备','在负责人这台电脑打开平台，先核对「抽检设置」和「设置与口径 → 团队名册」。本次抽样使用开始处理时已保存的设置；旧批次不随设置重抽。'],
+    ['打开每周入口','双击「每周抽检.cmd」，进入「本周抽检」进度页。分别选择冬日的客服处理日期、奔奔的举报上报日期。冬日必须选原始 CSV；奔奔可选查询 CSV，不选时从专用 GM 窗口只读查询完整列表。'],
+    ['开始处理','点「开始本周处理」。两份来源核齐后一起清洗、筛团队并抽样；默认两产品合计 700 条，冬日 420、奔奔 280。需要 GM 登录时，在弹出的专用窗口登录一次，后续会自动接着处理。'],
+    ['核对进度','在「本周抽检」查看阶段、数量和待核对统计。入选后按固定举报 ID 补证据，证据不完整的保留实际状态。完成后点「打开质检平台」，在左上角分别核对两产品的新一期。'],
+    ['分配给同事','负责人在「质检明细」选择同事，填写条数或点「平均分完」，再点「分配」。同事登录「工作台」，点「开始标注」；已分给别人的记录只能查看。'],
+    ['逐条标注','先看举报原文、客服实际处理和证据，再明确选「应处理为」或「待定」。冬日分别判断客服与 AI，奔奔只判断客服。需要说明时点「补充原因」，保存成功后再到下一条；已保存的仍可重新打开修改。'],
+    ['导出分析','负责人回到本机平台，在对应产品、对应期次的「质检明细」点「导出整批分析数据」。导出包含整批样本、证据、抽样和标注，不受当前筛选影响；冬日、奔奔分别导出。']
+  ];
+  box.append(h('h3',null,'每周怎么操作'),h('div',{class:'overflow'},h('table',null,h('thead',null,h('tr',null,h('th',null,'步骤'),h('th',null,'操作'))),h('tbody',null,rows.map(([a,b])=>h('tr',null,h('td',null,a),h('td',null,b)))))),
+    h('h3',{class:'space'},isBB()?'奔奔证据怎么看':'冬日证据怎么看'),
+    h('p',null,isBB()?'言论按被举报 UID 查询聊天原文本日志，精确定位后展示该玩家原句及前后各 20 条发言；记录可能跨频道。重复原句、星号、截断或只有角色编号时保留待核对，不能当成已精确匹配。查询范围内不足 20 条时显示实际条数。审核结果不能直接确认游戏内是否变星。':'按入选举报 ID 补 AI 详情、覆盖 AI 上下文时间的 GM 原聊天及具体处罚。原文核对与游戏内变星分开判断；GM 没取得的时间段不能当成没有发言。具体处罚保留后台原文和异常信息，有执行原文也不能直接认定全部执行成功。'),
+    h('p',{class:'space'},'当前昵称、当前头像未自动取得的仍标「待取证」，不能仅凭这类字段确认处理后已修改。'),
+    h('h3',{class:'space'},'中断或信息不全怎么办'),
+    h('p',null,'登录后保持专用 GM 窗口打开，等待进度更新。失败时在进度页点「重试未完成项目」；关闭网页后可以再次双击「每周抽检.cmd」接着原任务。沿同一批补做，不重新抽样，也不覆盖已有标注或分配。'),
+    h('div',{class:'overflow space'},h('table',null,h('thead',null,h('tr',null,h('th',null,'状态'),h('th',null,'含义与操作'))),h('tbody',null,[
+      ['后台未返回具体处罚','后台对应字段为空；不代表没有处罚，也不能补猜禁言时长。结合已取得证据复核，无法判断时选「待定」。'],
+      ['查询失败','本次没有成功取得结果；先重试未完成项目，不能把失败当成空记录。'],
+      ['待核对','取得了候选或范围不足，尚不能确认原句对应关系；人工核对后再判，不能确认时选「待定」。'],
+      ['待取证','该项证据尚未取得；保留状态，补齐前不要按“没有违规”或“没有处罚”下结论。']
+    ].map(([a,b])=>h('tr',null,h('td',null,a),h('td',null,b)))))));
 }
 function switchProd(g){if(prod()===g)return;S.lastBatch[prod()]=S.batch;S.batch=S.lastBatch[g]||DATA.batches.find(b=>prodOf(b.key)===g).key;resetFilters();S.page=1;if(!viewOk(S.view))S.view='work';renderAll();}
 function resetFilters(){S.f={q:'',kind:'',layer:'',act:'',st:'',team:'',h:'',asg:isLead()?'':S.me};S.sel.clear();}
@@ -990,7 +1019,7 @@ function renderRecords(){
       h('td',null,h('div',null,c.rid),h('div',{class:'muted small'},'UID '+c.uid+' · '+(c.same?'一致样本':'样本')+' #'+c.seq),h('div',{class:'muted small'},'举报 '+(c.rt||'—')+' · '+amtShort(c))),
       h('td',null,c.h?h('div',null,h('b',null,c.h),h('div',{class:'muted small'},tn(c.team)),h('div',{class:'muted small'},'处理 '+(c.ht||'—'))):h('span',{class:'muted small'},'导出没带')),
       h('td',{class:'preview'},bbm&&kindOf(c)==='nick'?[kindTag('nick'),' ',h('b',null,c.nick||x)]:bbm&&kindOf(c)==='avatar'?h('span',{class:'tagline'},kindTag('avatar'),c.avatar?h('img',{class:'ph sm',src:c.avatar,alt:'头像',loading:'lazy',referrerpolicy:'no-referrer'}):h('span',{class:'ph sm','aria-label':'没有头像地址'},'无图')):[bbm?kindTag('speech'):null,bbm?' ':null,x.length>120?x.slice(0,120)+'…':x]),
-      h('td',null,actTag(c.huAct,c.huRaw),execShort(c)?h('span',{class:'exec'},execShort(c)):bbm?null:h('span',{class:'exec muted'},executionEmpty(c))),
+      h('td',null,humanActTag(c),execShort(c)?h('span',{class:'exec',title:(c.hu||{}).exec||''},execShort(c)):bbm||String((c.hu||{}).exec||'').trim()?null:h('span',{class:'exec muted'},executionEmpty(c))),
       bbm?null:h('td',null,actTag(c.aiAct,c.aiRaw),h('div',{class:'muted small',style:'margin-top:4px'},c.pre.layer),h('div',{class:'muted small'},(c.ai.grade||'—')+(c.ai.count!=null?' · '+c.ai.count+' 条表达':'')+' · '+(c.ai.rules||[]).map(r=>r.id).join('、')),em?h('div',{class:'small',style:'color:#d64545'},'AI 引用里 '+em+' 句变星'):null),
       h('td',null,S.assign[c.id]?h('span',null,S.assign[c.id]):h('span',{class:'muted'},'未分配')),
       h('td',null,stTag(c),l?[h('div',{class:'small',style:'margin-top:4px'},l.cat),h('div',{class:'muted small'},vText(c))]:(preCat(c)?h('div',{class:'muted small',style:'margin-top:4px'},'预判：'+preCat(c)):null)),
@@ -1098,7 +1127,7 @@ function renderFb(){
   count(ps.map(c=>c.h)).forEach(([hn,n])=>{const list=ps.filter(c=>c.h===hn);const all=sampleStats(cs.filter(c=>c.h===hn));const tags=count(list.flatMap(kProbs));
     const m=h('div',{class:'member'});
     m.append(h('header',null,h('div',null,h('b',null,hn),h('span',{class:'muted',style:'margin-left:10px'},'已质检 '+all.lab+' 条 · 需调整 '+n+' 条')),h('div',{class:'tagline'},tags.map(([k,v])=>tag(k+' '+v,'penalty')))));
-    const tb=h('tbody');list.forEach(c=>{const l=labOf(c);const v=vOf(c);tb.append(h('tr',null,h('td',null,c.rid),h('td',{style:'white-space:nowrap'},c.rt),h('td',{class:'preview'},xText(c)),h('td',null,actTag(c.huAct,c.huRaw)),h('td',null,v.X?actTag(v.X):h('span',{class:'muted'},'—')),h('td',null,h('div',{class:'tagline'},kProbs(c).map(k=>tag(k,'penalty'))),l.derived?h('div',{class:'derived'},'按备注整理'):null),h('td',null,l.notes||h('span',{class:'muted'},'—')),h('td',{class:'small'},l.by+' '+l.at),h('td',null,h('button',{type:'button',onclick:()=>openDetail(c.id)},'打开'))));});
+    const tb=h('tbody');list.forEach(c=>{const l=labOf(c);const v=vOf(c);tb.append(h('tr',null,h('td',null,c.rid),h('td',{style:'white-space:nowrap'},c.rt),h('td',{class:'preview'},xText(c)),h('td',null,humanActTag(c)),h('td',null,v.X?actTag(v.X):h('span',{class:'muted'},'—')),h('td',null,h('div',{class:'tagline'},kProbs(c).map(k=>tag(k,'penalty'))),l.derived?h('div',{class:'derived'},'按备注整理'):null),h('td',null,l.notes||h('span',{class:'muted'},'—')),h('td',{class:'small'},l.by+' '+l.at),h('td',null,h('button',{type:'button',onclick:()=>openDetail(c.id)},'打开'))));});
     m.append(h('div',{class:'overflow'},h('table',null,h('thead',null,h('tr',null,['举报','举报时间','举报原文','客服处理','应为','问题','说明','质检',''].map(x=>h('th',null,x)))),tb)));
     p.append(m);});
   const ok=count(cs.filter(c=>labOf(c)&&!kBad(c)).map(c=>c.h)).filter(([hn])=>!ps.some(c=>c.h===hn));
@@ -1116,9 +1145,9 @@ function renderAdmin(){
   const can=t=>tag('能取','normal'),srcRows=[
     ['举报原文、举报时间、处理客服、客服处理时间、客服动作、处理备注、同组记录、充值','GM 举报后台导出（CSV）','每期拖原始导出进「开新一批」，不用自己清洗',[can(),' 清洗规则沿用 Codex；12-16 拿两期原始文件重跑，'+cleanFacts()]],
     ['AI 建议、程度、命中规则','GM 举报后台导出（CSV）','开新一批时一起读',[can()]],
-    ['AI 理由、AI 检测时间、AI 上下文、AI 引用','GM 后台 AI 详情','用负责人的 GM 登录只读补（取证插件）',[tag('新开的一期待取证','warn'),' 11-24～11-29、12-11～12-14 两期从 18884 导进来，已经齐了']],
-    ['GM 原聊天、变星','GM 聊天记录（两个审核结果）','按 AI 上下文的起止时间取（18884 只取了举报前 72 小时）',[tag('新开的一期待取证','warn'),' 导进来的两期：AI 看到的 '+fmt((ck.match||{}).ai)+' 句里 '+fmt((ck.match||{}).ai_nofetch)+' 句在 72 小时外面、没取；时间段里的 '+fmt(((ck.match||{}).ai||0)-((ck.match||{}).ai_nofetch||0))+' 句全对上了。变星口径等你确认']],
-    ['执行结果、此前处理次数','GM 处理记录','同上',[tag('新开的一期待取证','warn'),' 后台未返回详情时明确标注']],
+    ['AI 理由、AI 检测时间、AI 上下文、AI 引用','GM 后台 AI 详情','运行「每周抽检.cmd」，用专用 GM 登录按入选举报 ID 只读补取',[tag('按案例查看取证状态','grey')]],
+    ['GM 原聊天、变星','GM 聊天记录（两个审核结果）','每周流程按 AI 上下文的起止时间只读补取；旧批保留原有实际查询范围',[tag('按案例查看取证状态','grey'),' 原文核对和游戏内变星分开看，未取得的时间段明确显示']],
+    ['执行结果、此前处理次数、后台异常','GM 处理记录','每周流程按同举报 ID 核对后补入具体处罚和后台异常原文',[tag('按案例查看取证状态','grey'),' 空详情、查询失败分开显示；有原文不等于执行成功']],
     ['处理量、与 AI 不一致率','导出的全量','开新一批时算',[can()]],
     ['一致样本','同一份导出','开新一批时和差异样本一起抽，差异 : 一致按抽检设置',[can(),' 11-24～11-29 那 200 条是 18885 抽的']],
     teamSource('dr'),
@@ -1328,17 +1357,17 @@ function renderAdminBB(p){
   const b=B();const cs=batchCases();
   const m1=newBatchModule('bb');
   const [m5,b5]=module('数据从哪来',true);m5.id='srcModule';
-  const can=()=>tag('能取','normal'),todo=t=>tag(t,'warn');const v=(DATA.vol||{}).bb||{};const hasBB=DATA.batches.some(x=>x.g==='bb'&&!x.empty);
+  const can=()=>tag('能取','normal'),todo=t=>tag(t,'warn');
   const srcRows=[
-    ['举报原文、举报时间、处理客服、客服处理时间、客服动作、处理备注、同组记录、充值','奔奔 GM 举报后台导出（CSV）','每期拖原始导出进「开新一批」，不用自己清洗',hasBB?[can()]:[todo('要你导一份'),' 列和冬日一样就能直接用同一套清洗规则（去掉 AI 那几步）']],
-    ['昵称（举报时）、头像（举报时）','同一份导出的「被举报者昵称 / 头像(举报时)」两列','开新一批时一起读，按渠道分出言论、昵称、头像',hasBB?[can()]:[todo('要你导一份'),' 冬日导出里这两列是空的（头像全是 null）；奔奔的写法和三类渠道的名字等第一份文件核对']],
-    ['查询时的昵称','奔奔 GM 查询文件','与举报时的昵称并排核对',[can()]],
-    ['现在的头像','奔奔 GM 玩家信息','用负责人的奔奔 GM 登录只读取（取证插件）',[todo('待取证'),' 用来看客服处理以后头像改掉没有']],
+    ['举报原文、举报时间、处理客服、客服处理时间、客服动作、处理备注、同组记录、充值','奔奔 GM 查询文件或举报列表','在「每周抽检.cmd」选择查询 CSV；不选则从专用 GM 只读取得完整列表',[can(),' 按举报上报日期、举报时充值及处理结果清洗，排除干扰项']],
+    ['昵称（举报时）、头像（举报时）','同一份查询文件或举报列表','开新一批时一起读，按举报类型分出言论、昵称、头像',[can(),' 来源缺失的字段保留待取证']],
+    ['查询时的昵称','奔奔 GM 查询文件或举报列表','来源已包含时与举报时昵称并排核对，未包含的不自动补取',[tag('按来源实际字段显示','grey')]],
+    ['现在的头像','奔奔 GM 玩家信息','目前未自动补取',[todo('待取证'),' 不能仅凭举报时头像确认处理后是否修改']],
     ['头像图片','导出里的头像地址','页面里直接显示大图',[can(),' 地址打不开的显示占位']],
-    ['GM 原聊天、审核结果','奔奔 GM 聊天原文本日志','按被举报 UID 只读补取，可能跨频道',[tag('按案例查看取证状态','grey')]],
+    ['GM 原聊天、审核结果','奔奔 GM 聊天原文本日志','每周流程按被举报 UID 只读补取该玩家原句及前后各 20 条发言，可能跨频道',[tag('按案例查看取证状态','grey'),' 候选、范围不足或查询失败如实保留']],
     ['执行结果、此前处理次数','奔奔 GM 查询文件','按处理记录显示，缺失的待取证',[can()]],
     ['客服引用','处理备注里「时间 [原句]」','开新一批时从处理备注里拆出来；取证后对上 GM 原聊天那句',[can()]],
-    ['处理量','导出的全量','开新一批时算',[can(),hasBB?'':' 还没开过，抽检设置先按二线周报试算：'+(v.period||'—')+' 奔奔举报后台已处理 '+fmt(v.n)+' 条（二线周报一条举报算一条，按单合并后会少一些）']],
+    ['处理量','查询文件或举报列表的全量','两份来源核齐后清洗，和冬日一起按本机已保存的抽检设置配对开批',[can()]],
     teamSource('bb'),
     ['应处理为、客服问题、说明','同事标注','标注时',[can()]],
     ['已发给团队','负责人点「标记已发送」','发群后',[can()]]];
@@ -1667,7 +1696,7 @@ function renderBodyBB(c){
   else if(k==='avatar')b1.append(h('div',{class:'phs'},h('figure',null,h('figcaption',null,'举报时的头像'),c.avatar?h('img',{class:'ph',src:c.avatar,alt:'举报时的头像',referrerpolicy:'no-referrer'}):h('div',{class:'ph'},'没有头像地址')),h('figure',null,h('figcaption',null,'现在的头像'),h('div',{class:'ph'},c.pending?'待取证':'—'))));
   else b1.append(h('div',{class:'text',style:'font-size:15px'},c.x||'（空）'));
   b1.append(h('div',{class:'chain',style:'border-top:0;padding-top:0;margin-top:'+(k==='speech'?'4px':'12px')},c.speak?h('span',null,'发言 ',h('b',null,c.speak)):null,h('span',null,'被举报 ',h('b',null,c.rt||'—')),k!=='speech'&&c.ty?h('span',null,'举报类型 ',h('b',null,c.ty)):null,amtSpan(c),c.xStar?tag('全星号','red'):null));
-  b1.append(h('div',{class:'act space'},h('span',null,'客服处理'),h('b',null,c.huAct),h('small',null,'原值 '+c.huRaw),h('div',{class:'line'},h('b',null,c.h),' · '+tn(c.team)+' · 处理 ',h('b',null,c.ht||'—'),'　举报后 '+lagText(c.lag)),h('div',{class:'line',style:'border-top:0;padding-top:0;margin-top:2px'},'执行结果：'+(execShort(c,true)||(c.pending?'待取证':(k==='speech'?'后台为空':'—')))+(u.prior!=null?'　此前处理 '+u.prior+' 次':''))));
+  b1.append(h('div',{class:'act space'},h('span',null,'客服处理'),h('b',null,c.huAct),h('small',null,'原值 '+c.huRaw),h('div',{class:'line'},h('b',null,c.h),' · '+tn(c.team)+' · 处理 ',h('b',null,c.ht||'—'),'　举报后 '+lagText(c.lag)),h('div',{class:'line',style:'border-top:0;padding-top:0;margin-top:2px'},'执行结果：'+(execShort(c,true)||(c.hu.exec?c.hu.exec:c.pending?'待取证':(k==='speech'?'后台为空':'—')))+(executionPrior(c)!=null?'　此前处理 '+executionPrior(c)+' 次':''))));
   body.append(m1);
   if(k==='speech'){const rows=c.rows;const cnt={key:keyEvidenceIndices(c).size,all:rows.length,star:rows.filter(r=>r.f&16).length,kf:rows.filter(r=>r.kf).length};
   const [m2,b2]=module((bbChatInfo(c)?'GM 该玩家发言':'GM 原聊天')+'（'+rows.length+' 句）',true,mk('新增',false));m2.id='modCtx';
@@ -2007,7 +2036,7 @@ renderAll();syncBadge();
 
 </script>
 <script>
-/* 云上页面 0.3.13 */
+/* 云上页面 0.3.14 */
 // 云上页面的启动：从链接 # 后面拿钥匙 → 统一登录 → 读腾讯云存储里的 index.bin / data.bin（浏览器里解密、解压）→ 叠上同事在云上的改动
 // → 交给同一份 Demo 页面（page.js）。页面上的保存写成加密条目放回云上；每 20 秒列一次目录拉同事的改动。
 // 负责人电脑开着时会把云上的改动收进库；电脑关着也不影响这里看、标。
