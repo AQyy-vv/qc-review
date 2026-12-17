@@ -285,7 +285,7 @@ img.ph { object-fit:cover; padding:0; } img.ph.sm { display:inline-block; }
 <div class="view" id="vWork">
 <div class="stats" id="stats"></div>
 <section class="panel" id="records">
-  <div class="panel-head"><h2>举报明细</h2><div class="pager" style="margin:0"><div><button type="button" class="primary" id="startBtn">开始标注</button><button type="button" id="exportBtn">导出当前筛选（CSV）</button></div></div></div>
+  <div class="panel-head"><h2>举报明细</h2><div class="pager" style="margin:0"><div><button type="button" class="primary" id="startBtn">开始标注</button><button type="button" id="exportBtn">导出当前筛选（CSV）</button><button type="button" id="analysisExportBtn">导出整批分析数据</button></div></div></div>
   <div class="toolbar">
     <label>搜索举报ID／用户ID／原文<input id="search" type="search" placeholder="输入举报ID、用户ID、原文或客服"></label>
     <div class="fgroup" id="fKindWrap" hidden><span>类型</span><span class="segw" id="fKind"></span></div>
@@ -718,10 +718,11 @@ async function pump(){
   SYNC.busy=false;syncBadge();if(SYNC.q.length)pump();else maybeReload();}
 /* 服务自动换了新版本（12-16）：没有没存的东西时页面自己刷新，期次、页面、筛选留着；
    正在保存、详情开着、改了没存、抽检设置有草稿、正在开新一批，就等这些做完再刷（存完、关详情时再看一次） */
-const APPV=String((DATA.app||{}).version||'');let NEWV='';
-function unsavedWork(){const d=$('detail'),sc=$('sampConfirm');return !!(SYNC.q.length||SYNC.busy||(d&&d.open)||(sc&&sc.open)||sampDirty()||rosterDirty()||NB.busy||Object.values(S.draft).some(x=>x&&x.touched));}
-function maybeReload(){if(!NEWV||NEWV===APPV||CLOUD||typeof location==='undefined'||!location.reload||unsavedWork())return false;
-  try{sessionStorage.setItem('rq:keep',JSON.stringify({at:Date.now(),batch:S.batch,view:S.view,f:S.f,page:S.page,size:S.size}));}catch(e){}
+const APPV=String((DATA.app||{}).version||'');let NEWV='',NEWD=false,NEWB='';
+function unsavedWork(){const d=$('detail'),sc=$('sampConfirm');return !!(SYNC.q.length||SYNC.busy||SYNC.err||SYNC.login||(d&&d.open)||(sc&&sc.open)||sampDirty()||rosterDirty()||NB.busy||Object.values(S.draft).some(x=>x&&x.touched));}
+function maybeReload(){if((!NEWD&&(!NEWV||NEWV===APPV))||CLOUD||typeof location==='undefined'||!location.reload||unsavedWork())return false;
+  try{if(NEWB)sessionStorage.removeItem('rq:keep');else sessionStorage.setItem('rq:keep',JSON.stringify({at:Date.now(),batch:S.batch,view:S.view,f:S.f,page:S.page,size:S.size}));}catch(e){}
+  if(NEWB)location.hash='b='+NEWB;
   location.reload();return true;}
 function newVersion(v){if(v&&APPV&&v!==APPV){NEWV=v;return maybeReload();}return false;}
 const persistUi=logText=>persist('/api/ui',{ui:{extraCats:S.extraCats,catDesc:Object.fromEntries(S.extraCats.map(k=>[k,CAT_DESC[k]||'新加的分类'])),extraK:S.extraK,extraA:S.extraA,preOn:S.preOn,teamName:S.teamName},log:logText||''});
@@ -735,6 +736,7 @@ function applyChanges(j){let any=false;
   if(j.rev>S.rev)S.rev=j.rev;return any;}
 async function poll(){if(SYNC.q.length||SYNC.busy||SYNC.login||typeof fetch==='undefined')return;
   try{const r=BACKEND?await BACKEND.changes(S.rev):await fetch('/api/changes?since='+S.rev,{credentials:'same-origin'});if(r.status===401){SYNC.login=true;syncBadge();return;}if(!r.ok)return;const j=await r.json();
+    if(j.dataChanged){NEWD=true;if(maybeReload())return;}
     if(newVersion(j.ver))return;
     if(SYNC.q.length||!(j.rev>S.rev))return;const open=$('detail').open?S.cur:null;
     if(applyChanges(j)){afterLabels();if(open&&(j.labels||{})[open]!==undefined)flash('别人刚改了这条，下面是最新的；你没保存的改动还在',true);}}catch(e){}}
@@ -805,6 +807,8 @@ function renderHero(){
   $('sampRule').textContent=sp.mode==='sum'?('每周抽检：两个产品合起来的处理量 × '+sp.all.lo+'%～'+sp.all.hi+'%，最多 '+fmt(sp.cap)+' 条，冬日 : 奔奔 = '+partsTxt(sp.mix,['dr','bb'])+'；'+mixTxt)
     :('每周抽检：冬日抽处理量的 '+sp.dr.lo+'%～'+sp.dr.hi+'%、奔奔 '+sp.bb.lo+'%～'+sp.bb.hi+'%；两个产品合计不超过 '+fmt(sp.cap)+' 条，冬日 : 奔奔 = '+partsTxt(sp.mix,['dr','bb'])+'（冬日最多 '+fmt(pl.dr.q)+'、奔奔最多 '+fmt(pl.bb.q)+'）；配额用不满时'+SAMP_LEFT[sp.left]+'；'+mixTxt);
   $('privacy').textContent='内部数据：玩家号码、聊天原文和处理结果只在质检里用，别外传。';
+  const ae=$('analysisExportBtn');if(ae){ae.hidden=!isLead();ae.disabled=CLOUD||!b.periodId;ae.title=CLOUD?pcOnly('导出整批分析数据'):'';}
+  $('exportBtn').hidden=!isLead();
 }
 function switchProd(g){if(prod()===g)return;S.lastBatch[prod()]=S.batch;S.batch=S.lastBatch[g]||DATA.batches.find(b=>prodOf(b.key)===g).key;resetFilters();S.page=1;if(!viewOk(S.view))S.view='work';renderAll();}
 function resetFilters(){S.f={q:'',kind:'',layer:'',act:'',st:'',team:'',h:'',asg:isLead()?'':S.me};S.sel.clear();}
@@ -1068,25 +1072,29 @@ function renderAdmin(){
 function lastWeek(){const d=new Date();const day=(d.getDay()+6)%7;const mon=new Date(d.getFullYear(),d.getMonth(),d.getDate()-day-7);const sun=new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+6);const f=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');return [f(mon),f(sun)];}
 /* 开新一批（正式版）：选起止日期、拖原始导出、点开始 → 原样留档 → 清洗 → 全量入库 → 按抽检设置抽样；做完跳到新的一期 */
 const NB={file:null,busy:false,err:'',dup:'',start:'',end:''};
+const isSampleFile=()=>!!(NB.file&&/\.json$/i.test(NB.file.name||''));
 function periodRow(){const [a,b]=lastWeek();if(!NB.start){NB.start=a;NB.end=b;}
+  if(isSampleFile())return h('div',{class:'form-row daterow',id:'periodRow'},h('span',null,'这期'),h('span',null,'按样本包中的客服处理日期'));
   const i1=h('input',{type:'date',id:'nbFrom',value:NB.start,'aria-label':'开始日期'}),i2=h('input',{type:'date',id:'nbTo',value:NB.end,'aria-label':'结束日期'});
   i1.addEventListener('change',e=>{NB.start=e.target.value;});i2.addEventListener('change',e=>{NB.end=e.target.value;});
   return h('div',{class:'form-row daterow',id:'periodRow'},h('span',null,'这期'),i1,h('span',{class:'muted'},'～'),i2,h('span',{class:'muted small'},'按客服处理时间，含结束那天'));}
 const POOLN={diff:'和 AI 不一致',same:'和 AI 一致',speech:'言论',nick:'昵称',avatar:'头像'};
-function stepsOf(b){return (b.steps||[]).map(s=>[s[0],fmt(s[1])+' '+s[2]+(s[3]?'（'+s[3]+'）':'')]).concat(b.sampling?[['按抽检设置抽样（固定种子，同一份文件重跑抽到的一样）',(b.sampling.pools||[]).map(x=>(POOLN[x.name]||x.name)+' '+fmt(x.got)).join(' · ')+(b.sampling.minPer?' · 每个客服至少 '+b.sampling.minPer+' 条':'')],['取证：AI 上下文、GM 原聊天、执行结果','待取证，插件接上后自动补']]:[]);}
+function stepsOf(b){const steps=(b.steps||[]).map(s=>[s[0],fmt(s[1])+' '+s[2]+(s[3]?'（'+s[3]+'）':'')]);
+  if(b.origin==='codex-samples')return steps.concat([['导入原样本清单','差异 '+fmt(b.sampleN)+' · 一致 '+fmt(b.sameN)+' · '+fmt((b.sampling.strata||[]).length)+' 个分层'],['取证：AI 上下文、GM 原聊天、执行结果','已带齐 '+fmt(b.evidenceReady)+' / '+fmt(b.demoN)+' 条']]);
+  return steps.concat(b.sampling?[['按抽检设置抽样（固定种子，同一份文件重跑抽到的一样）',(b.sampling.pools||[]).map(x=>(POOLN[x.name]||x.name)+' '+fmt(x.got)).join(' · ')+(b.sampling.minPer?' · 每个客服至少 '+b.sampling.minPer+' 条':'')],['取证：AI 上下文、GM 原聊天、执行结果','待取证，插件接上后自动补']]:[]);}
 function lastRun(g){const bs=DATA.batches.filter(b=>b.g===g&&b.key!=='new'&&!b.empty);
   for(let i=bs.length-1;i>=0;i--){const b=bs[i];
     if(b.steps&&b.steps.length)return {title:'上一次（'+b.name+'）按这套规则跑的过程：',steps:stepsOf(b),warnings:(b.sampling||{}).warnings||[]};
     if(b.key==='p2'){const r=DATA.checks.run1211||{};const ev=DATA.checks.evidence1211||{};return {title:'上一次（'+b.name+'，在 18884 里跑的）的过程：',steps:[['读原始文件（核对列名、举报ID 不重复）',fmt(r.rawRows)+' 行'],['按客服处理时间筛本期，还没处理的不算',fmt(r.periodRows)+' 行（没处理的 '+fmt(r.blank)+' 行）'],['只留三类聊天（礼物举报等不算）',fmt(r.chatRows)+' 行（去掉 '+fmt(r.nonChat)+' 行）'],['同一被举报人、同一天归一组',fmt(r.grouped)+' 组'],['组里按客服处理结果去重',fmt(r.eligible)+' 条'],['AI、客服动作换成四类，AI 建议认不出的不算','可比较 '+fmt(r.valid)+' 条（去掉 '+fmt(r.excluded)+' 条）'],['算全量不一致','不一致 '+fmt(r.inconsistent)+' 条（'+((r.rate||0)*100).toFixed(2)+'%）'],['分层抽样（固定种子）','200 条'],['用负责人的 GM 登录补证据（只读）','200 / 200 · AI 上下文 '+(ev.ctx||'—')+' 句 · 72 小时发言 '+(ev.chat||'—')+' 句']]};}}
   return null;}
 function newBatchModule(g){
-  const plan=sampPlan(S.samp);const bb=g==='bb';
+  const plan=sampPlan(S.samp);const bb=g==='bb',packaged=isSampleFile();
   const [m1,b1]=module('开新一批',true);m1.id='newBatchModule';
-  const planTxt='按抽检设置抽 '+(bb?fmt(plan.bb.n)+' 条：'+KIND_KEYS.map(k=>KINDS[k]+' '+fmt((plan.bb.by||{})[k]||0)).join(' · '):fmt(plan.dr.n)+' 条：和 AI 不一致 '+fmt(plan.dr.diff)+' · 一致 '+fmt(plan.dr.same))+' · 每个客服至少 '+S.samp.minPer+' 条';
-  b1.append(h('div',{class:'form-row',id:'newBatchRow'},h('span',null,'来源'),h('select',null,h('option',null,bb?'奔奔 GM 举报后台导出 CSV（每期）':'GM 举报后台导出 CSV（每期）')),h('span',null,planTxt),h('button',{type:'button',onclick:()=>showView('samp')},'改抽检设置'),h('span',null,'分层'),tag(bb?'类型 × 客服':'方向 × 充值档'),
-    h('button',{type:'button',class:'primary',id:'nbStart',disabled:!NB.file||NB.busy,onclick:()=>startUpload(g)},NB.busy?'正在清洗、抽样…':'开始')));
-  const file=h('input',{type:'file',id:'nbFile',accept:'.csv,text/csv'});file.addEventListener('change',e=>{const f=((e.target||{}).files||[])[0];if(f){NB.file=f;NB.err='';NB.dup='';renderAdmin();}});
-  const drop=h('label',{class:'drop'+(NB.file?' on':''),id:'nbDrop'},file,NB.file?'已选：'+NB.file.name+' · '+((NB.file.size||0)/1048576).toFixed(1)+' MB（换一份就再拖进来）':'把原始导出文件拖到这里，或点这里选文件，不用自己清洗');
+  const planTxt=packaged?'按样本包内的清单和抽样规则导入':'按抽检设置抽 '+(bb?fmt(plan.bb.n)+' 条：'+KIND_KEYS.map(k=>KINDS[k]+' '+fmt((plan.bb.by||{})[k]||0)).join(' · '):fmt(plan.dr.n)+' 条：和 AI 不一致 '+fmt(plan.dr.diff)+' · 一致 '+fmt(plan.dr.same))+' · 每个客服至少 '+S.samp.minPer+' 条';
+  b1.append(h('div',{class:'form-row',id:'newBatchRow'},h('span',null,'来源'),h('select',null,h('option',null,packaged?'Codex 标注样本包':(bb?'奔奔 GM 举报后台导出 CSV（每期）':'GM 举报后台导出 CSV（每期）'))),h('span',null,planTxt),packaged?null:h('button',{type:'button',onclick:()=>showView('samp')},'改抽检设置'),h('span',null,'分层'),tag(packaged?'沿用样本包':(bb?'类型 × 客服':'方向 × 充值档')),
+    h('button',{type:'button',class:'primary',id:'nbStart',disabled:!NB.file||NB.busy,onclick:()=>startUpload(g)},NB.busy?'正在导入…':'开始')));
+  const file=h('input',{type:'file',id:'nbFile',accept:bb?'.csv,text/csv':'.csv,.json,text/csv,application/json'});file.addEventListener('change',e=>{const f=((e.target||{}).files||[])[0];if(f){NB.file=f;NB.err='';NB.dup='';renderAdmin();}});
+  const drop=h('label',{class:'drop'+(NB.file?' on':''),id:'nbDrop'},file,NB.file?'已选：'+NB.file.name+' · '+((NB.file.size||0)/1048576).toFixed(1)+' MB（换一份就再拖进来）':(bb?'把原始导出文件拖到这里，或点这里选文件，不用自己清洗':'把原始 CSV 或 Codex 标注样本包拖到这里，或点这里选文件'));
   ['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('on');}));
   drop.addEventListener('dragleave',e=>{e.preventDefault();if(!NB.file)drop.classList.remove('on');});
   drop.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];if(f){NB.file=f;NB.err='';NB.dup='';renderAdmin();}});
@@ -1100,17 +1108,19 @@ function newBatchModule(g){
   b1.append(uploadsBox(bb));
   return m1;}
 async function startUpload(g){
-  if(!NB.file||NB.busy)return;const s=(($('nbFrom')||{}).value)||NB.start,e=(($('nbTo')||{}).value)||NB.end;
-  if(!s||!e||s>e){NB.err='起止日期不对';renderAdmin();return;}
+  if(!NB.file||NB.busy)return;const packaged=isSampleFile(),s=(($('nbFrom')||{}).value)||NB.start,e=(($('nbTo')||{}).value)||NB.end;
+  if(unsavedWork()){NB.err='有尚未保存的修改，请先保存或放弃修改后再导入';renderAdmin();return;}
+  if(!packaged&&(!s||!e||s>e)){NB.err='起止日期不对';renderAdmin();return;}
   NB.busy=true;NB.err='';NB.dup='';renderAdmin();
   try{
     const buf=await NB.file.arrayBuffer();
-    const r=await fetch('/api/upload?product='+g+'&start='+s+'&end='+e+'&name='+encodeURIComponent(NB.file.name||'upload.csv'),{method:'POST',headers:{'Content-Type':'text/csv','X-CSRF-Token':ME.csrf||''},credentials:'same-origin',body:buf});
+    const route=packaged?'/api/samples/import?product='+g:'/api/upload?product='+g+'&start='+s+'&end='+e;
+    const r=await fetch(route+'&name='+encodeURIComponent(NB.file.name||(packaged?'samples.json':'upload.csv')),{method:'POST',headers:{'Content-Type':packaged?'application/json':'text/csv','X-CSRF-Token':ME.csrf||''},credentials:'same-origin',body:buf});
     const j=await r.json().catch(()=>({error:'服务没有正常返回'}));
     if(!r.ok)throw new Error(j.error||('出错了 '+r.status));
     NB.busy=false;NB.file=null;
     if(j.duplicate){NB.dup=j.message;renderAdmin();return;}
-    NB.done=j;if(typeof location!=='undefined'){location.hash='b='+j.key;if(location.reload)location.reload();}
+    NB.done=j;NEWB=j.key;NEWD=true;if(!maybeReload()){NB.dup='新的一期已导入。保存或放弃当前修改并关闭详情后，页面会自动切换。';renderAdmin();}
   }catch(err){NB.busy=false;NB.err=(err&&err.message)||'出错了';renderAdmin();}}
 function cleanFacts(){const cl=(DATA.checks||{}).clean;if(!cl||!cl.runs)return '';return cl.runs.map(r=>r.name+' 可比较 '+fmt(r.summary.valid)+'、不一致 '+fmt(r.summary.inconsistent)).join('，')+(cl.runs.every(r=>r.same.summary&&r.same.matrix&&r.same.sample)?'，动作对照表和抽到的 200 条都和 18884 一样':'，有不一样的，见 README');}
 function cleanLine(bb){const cl=(DATA.checks||{}).clean;const okAll=!!(cl&&cl.runs&&cl.runs.every(r=>r.same.summary&&r.same.matrix&&r.same.sample));return h('div',{class:'tagline',id:'cleanLine',style:'margin:0 0 10px'},tag('清洗规则沿用 Codex',okAll||bb?'normal':'warn'),h('span',{class:'muted small'},bb?'奔奔的第一份文件来了先核对渠道和处理结果的写法':'12-16 拿两期原始文件重跑：'+cleanFacts()));}
@@ -1474,7 +1484,7 @@ function renderMarkBB(c){
   box.append(h('div',{class:'sub',id:'shouldRow'},h('span',{class:'g'},'应处理为'),ACTS.map(a=>h('button',{type:'button',class:'tagbtn'+(d.should===a?' on':''),onclick:()=>setShouldBB(c,a)},a,a===c.huAct?h('small',null,'客服'):null)),
     h('span',{class:'g gap'},'客服'),vt(v.k),h('span',{class:'g gap'},''),h('button',{type:'button',class:'cat'+(d.cat==='待定'?' on':''),id:'tbdBtn',onclick:()=>setTbdBB(c)},'待定')));
   if(bad(v.k))box.append(h('div',{class:'sub'},h('span',{class:'g'},'客服问题'),kTagsFor(c).map(t=>h('button',{type:'button',class:'tagbtn'+(d.k.includes(t)?' on':''),onclick:()=>{toggle(d.k,t);d.touched=true;renderMark(c);}},t))));
-  const notes=h('input',{type:'text',id:'notes',placeholder:bad(v.k)?'给团队的说明（会进团队反馈）':'补充说明（选填）',oninput:e=>{d.notes=e.target.value;}});notes.value=d.notes||'';
+  const notes=h('input',{type:'text',id:'notes',placeholder:bad(v.k)?'给团队的说明（会进团队反馈）':'补充说明（选填）',oninput:e=>{d.notes=e.target.value;d.touched=true;}});notes.value=d.notes||'';
   box.append(h('div',{class:'mark-row'},notes,h('button',{type:'button',disabled:!!lockedBy(c),onclick:()=>save(c,false)},'保存当前标注'),h('button',{type:'button',class:'primary',disabled:!!lockedBy(c),onclick:()=>save(c,true)},'保存并下一条')));
   if(lockedBy(c))box.append(h('p',{class:'note',id:'lockedNote'},'这条分给了 '+lockedBy(c)+'，只有 '+lockedBy(c)+' 和负责人能改，你这里只能看'));
   const au=S.audit[c.id]||[];
@@ -1496,7 +1506,7 @@ function renderMark(c){
   box.append(cats);
   if(bad(v.k))box.append(h('div',{class:'sub'},h('span',{class:'g'},'客服问题'),K_TAGS.concat(S.extraK).map(t=>h('button',{type:'button',class:'tagbtn'+(d.k.includes(t)?' on':''),onclick:()=>{toggle(d.k,t);d.touched=true;renderMark(c);}},t)),mk('新增：会进团队反馈',false)));
   if(bad(v.a))box.append(h('div',{class:'sub'},h('span',{class:'g'},'AI 问题'),A_TAGS.concat(S.extraA).map(t=>h('button',{type:'button',class:'tagbtn'+(d.a.includes(t)?' on':''),onclick:()=>{toggle(d.a,t);d.touched=true;renderMark(c);}},t)),mk('新增',false)));
-  const notes=h('input',{type:'text',id:'notes',placeholder:bad(v.k)?'给团队的说明（会进团队反馈）':'补充说明（选填）',oninput:e=>{d.notes=e.target.value;}});notes.value=d.notes||'';
+  const notes=h('input',{type:'text',id:'notes',placeholder:bad(v.k)?'给团队的说明（会进团队反馈）':'补充说明（选填）',oninput:e=>{d.notes=e.target.value;d.touched=true;}});notes.value=d.notes||'';
   box.append(h('div',{class:'mark-row'},notes,h('button',{type:'button',disabled:!!lockedBy(c),onclick:()=>save(c,false)},'保存当前标注'),h('button',{type:'button',class:'primary',disabled:!!lockedBy(c),onclick:()=>save(c,true)},'保存并下一条')));
   if(lockedBy(c))box.append(h('p',{class:'note',id:'lockedNote'},'这条分给了 '+lockedBy(c)+'，只有 '+lockedBy(c)+' 和负责人能改，你这里只能看'));
   const au=S.audit[c.id]||[];
@@ -1664,6 +1674,11 @@ function locate(c,e){
 /* ---------- 导出 ---------- */
 function csvCell(v){v=v==null?'':String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
 function download(name,head,rows){const lines=[head.map(csvCell).join(',')].concat(rows.map(r=>r.map(csvCell).join(',')));const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});const a=h('a',{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
+function exportAnalysis(){
+  if(!isLead()||CLOUD||!B().periodId)return;
+  if(unsavedWork()){S.bulkMsg='有尚未保存的修改，请先保存或放弃修改后再导出';renderRecords();return;}
+  const a=h('a',{href:'/api/periods/'+B().periodId+'/analysis',download:'举报质检_'+PNAME[prod()]+'_'+B().name+'_整批分析数据.json'});document.body.append(a);a.click();setTimeout(()=>a.remove(),500);
+}
 function exportCsv(){
   if(isBB()){exportCsvBB();return;}
   const head=['产品','批次','样本类型','序号','举报ID','UID','团队','处理客服','发言时间','举报时间','AI检测时间','客服处理时间','渠道','举报类型','举报内容','AI动作','AI原始建议','AI程度','AI理由','命中规则','规则说明','AI引用证据（逐句·GM状态）','客服引用（逐句·GM状态）','客服处理','客服原始结果','执行结果','客服反馈原因','系统预判·差异出在','系统预判·依据','系统预判·建议分类','分配给','标注分类','应处理为','客服判定','AI判定','客服问题','AI问题','补充说明','标注人','标注时间'];
@@ -1691,6 +1706,7 @@ $('prev').addEventListener('click',()=>{S.page--;renderRecords();});
 $('next').addEventListener('click',()=>{S.page++;renderRecords();});
 $('jumpBtn').addEventListener('click',()=>{S.page=+$('jump').value||1;renderRecords();});
 $('exportBtn').addEventListener('click',exportCsv);
+$('analysisExportBtn').addEventListener('click',exportAnalysis);
 $('startBtn').addEventListener('click',()=>{const c=nextTodo(null);if(c)openDetail(c.id);else{$('filterStatus').textContent='当前筛选下没有未标的样本';}});
 $('scSave').addEventListener('click',()=>{const go=S.pendingGo;S.pendingGo=null;$('sampConfirm').close();if(S.pendingKind==='roster')rosterSave();else sampSave();if(go)go();});
 $('scDrop').addEventListener('click',()=>{const go=S.pendingGo;S.pendingGo=null;$('sampConfirm').close();if(S.pendingKind==='roster'){rdReset();renderAdmin();}else{S.sampDraft=null;renderSamp();}if(go)go();});
@@ -1718,7 +1734,7 @@ renderAll();syncBadge();
 
 </script>
 <script>
-/* 云上页面 0.3.5 */
+/* 云上页面 0.3.6 */
 // 云上页面的启动：从链接 # 后面拿钥匙 → 统一登录 → 读腾讯云存储里的 index.bin / data.bin（浏览器里解密、解压）→ 叠上同事在云上的改动
 // → 交给同一份 Demo 页面（page.js）。页面上的保存写成加密条目放回云上；每 20 秒列一次目录拉同事的改动。
 // 负责人电脑开着时会把云上的改动收进库；电脑关着也不影响这里看、标。
