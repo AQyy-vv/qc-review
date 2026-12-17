@@ -847,9 +847,14 @@ const xText=c=>{const k=kindOf(c);if(isBBc(c)&&k==='nick')return '昵称「'+(c.
 /* 12-16（四）执行结果“当前已处理1次,发送邮件,禁言3D”写成“禁言 3 天 · 发邮件 · 此前 1 次” */
 function execShort(c,noCount){const ex=((c.hu||{}).exec||'').trim();if(!ex)return '';
   if(isBBc(c))return noCount&&c.hu.prior!=null?ex.replace(/^(?:当前)?已处理\s*\d+\s*次\s*[,，、]\s*/,''):ex;
-  const out=[];const m=ex.match(/禁言\s*(\d+)\s*([DdHhMm天时分])/);
-  if(m)out.push('禁言 '+m[1]+' '+({D:'天',d:'天',天:'天',H:'小时',h:'小时',时:'小时',M:'分钟',m:'分钟',分:'分钟'}[m[2]]||m[2]));else if(/永久/.test(ex))out.push('永久禁言');
-  if(/发送邮件/.test(ex))out.push(m?'发邮件':'只发邮件');if(!noCount){const p=ex.match(/已处理(\d+)次/);if(p)out.push('此前 '+p[1]+' 次');}return out.join(' · ')||ex;}
+  const out=[];const m=ex.match(/禁言\s*(\d+)\s*([DdHhMm天时分])/),permanent=/永久/.test(ex);
+  if(permanent)out.push('永久禁言');else if(m)out.push('禁言 '+m[1]+' '+({D:'天',d:'天',天:'天',H:'小时',h:'小时',时:'小时',M:'分钟',m:'分钟',分:'分钟'}[m[2]]||m[2]));
+  if(/发送邮件/.test(ex))out.push(m||permanent?'发邮件':'只发邮件');if(!noCount){const p=ex.match(/已处理\s*(\d+)\s*次/);if(p)out.push('此前 '+p[1]+' 次');}return out.join(' · ')||ex;}
+function executionEmpty(c){
+  if(isBBc(c))return c.pending?'待取证':'后台为空';
+  const state=(c.evidenceState||{}).execution;
+  return state==='后台为空'?'后台未返回具体处罚':state==='查询失败'?'具体处罚查询失败':state==='待取证'||(!state&&c.pending)?'待补充具体处罚':'后台未返回具体处罚';
+}
 const kindsTxt=list=>KIND_KEYS.map(k=>KINDS[k]+' '+list.filter(c=>kindOf(c)===k).length).join(' · ');
 function fullStats(b,members){let n=0,inc=0;(members||[]).forEach(m=>{const s=(b.handlers||{})[m];if(s){n+=s.n;inc+=s.inc;}});return {n,inc};}
 
@@ -985,7 +990,7 @@ function renderRecords(){
       h('td',null,h('div',null,c.rid),h('div',{class:'muted small'},'UID '+c.uid+' · '+(c.same?'一致样本':'样本')+' #'+c.seq),h('div',{class:'muted small'},'举报 '+(c.rt||'—')+' · '+amtShort(c))),
       h('td',null,c.h?h('div',null,h('b',null,c.h),h('div',{class:'muted small'},tn(c.team)),h('div',{class:'muted small'},'处理 '+(c.ht||'—'))):h('span',{class:'muted small'},'导出没带')),
       h('td',{class:'preview'},bbm&&kindOf(c)==='nick'?[kindTag('nick'),' ',h('b',null,c.nick||x)]:bbm&&kindOf(c)==='avatar'?h('span',{class:'tagline'},kindTag('avatar'),c.avatar?h('img',{class:'ph sm',src:c.avatar,alt:'头像',loading:'lazy',referrerpolicy:'no-referrer'}):h('span',{class:'ph sm','aria-label':'没有头像地址'},'无图')):[bbm?kindTag('speech'):null,bbm?' ':null,x.length>120?x.slice(0,120)+'…':x]),
-      h('td',null,actTag(c.huAct,c.huRaw),execShort(c)?h('span',{class:'exec'},execShort(c)):null),
+      h('td',null,actTag(c.huAct,c.huRaw),execShort(c)?h('span',{class:'exec'},execShort(c)):bbm?null:h('span',{class:'exec muted'},executionEmpty(c))),
       bbm?null:h('td',null,actTag(c.aiAct,c.aiRaw),h('div',{class:'muted small',style:'margin-top:4px'},c.pre.layer),h('div',{class:'muted small'},(c.ai.grade||'—')+(c.ai.count!=null?' · '+c.ai.count+' 条表达':'')+' · '+(c.ai.rules||[]).map(r=>r.id).join('、')),em?h('div',{class:'small',style:'color:#d64545'},'AI 引用里 '+em+' 句变星'):null),
       h('td',null,S.assign[c.id]?h('span',null,S.assign[c.id]):h('span',{class:'muted'},'未分配')),
       h('td',null,stTag(c),l?[h('div',{class:'small',style:'margin-top:4px'},l.cat),h('div',{class:'muted small'},vText(c))]:(preCat(c)?h('div',{class:'muted small',style:'margin-top:4px'},'预判：'+preCat(c)):null)),
@@ -1113,7 +1118,7 @@ function renderAdmin(){
     ['AI 建议、程度、命中规则','GM 举报后台导出（CSV）','开新一批时一起读',[can()]],
     ['AI 理由、AI 检测时间、AI 上下文、AI 引用','GM 后台 AI 详情','用负责人的 GM 登录只读补（取证插件）',[tag('新开的一期待取证','warn'),' 11-24～11-29、12-11～12-14 两期从 18884 导进来，已经齐了']],
     ['GM 原聊天、变星','GM 聊天记录（两个审核结果）','按 AI 上下文的起止时间取（18884 只取了举报前 72 小时）',[tag('新开的一期待取证','warn'),' 导进来的两期：AI 看到的 '+fmt((ck.match||{}).ai)+' 句里 '+fmt((ck.match||{}).ai_nofetch)+' 句在 72 小时外面、没取；时间段里的 '+fmt(((ck.match||{}).ai||0)-((ck.match||{}).ai_nofetch||0))+' 句全对上了。变星口径等你确认']],
-    ['执行结果、此前处理次数','GM 处理记录','同上',[tag('新开的一期待取证','warn'),' 后台没有时写“后台为空”']],
+    ['执行结果、此前处理次数','GM 处理记录','同上',[tag('新开的一期待取证','warn'),' 后台未返回详情时明确标注']],
     ['处理量、与 AI 不一致率','导出的全量','开新一批时算',[can()]],
     ['一致样本','同一份导出','开新一批时和差异样本一起抽，差异 : 一致按抽检设置',[can(),' 11-24～11-29 那 200 条是 18885 抽的']],
     teamSource('dr'),
@@ -1567,7 +1572,7 @@ function detailDirty(){return !!(current()&&S.draft[S.cur]&&S.draft[S.cur].touch
 function annotationPrompt(title,go,onSave,onDrop){S.annotationGo={go,onSave,onDrop};$('annotationLeaveTitle').textContent=title;$('annotationLeave').showModal();}
 function guardDetail(go){if(S.detailSaving){flash('正在保存，请等本条保存完成',true);return;}if(!detailDirty()){go();return;}const c=current();annotationPrompt('这一条还没保存',go,done=>save(c,false,{after:done}),()=>{delete S.draft[c.id];});}
 function closeDetail(){guardDetail(()=>$('detail').close());}
-function annotationStatus(c,d){const l=labOf(c);return h('div',{class:'pre-line'},h('span',{class:'mark-status',id:'markStatus'},S.detailSaving?'正在保存…':d.touched?'有未保存修改':l?'已保存 · '+l.cat+'（'+l.by+'，'+l.at+'）':'未标注'),S.assign[c.id]?h('span',{class:'muted small'},'分给 '+S.assign[c.id]):null,h('span',{class:'annotation-exec'},'执行结果：'+((c.hu||{}).exec||(c.pending?'待取证':'后台为空'))));}
+function annotationStatus(c,d){const l=labOf(c);return h('div',{class:'pre-line'},h('span',{class:'mark-status',id:'markStatus'},S.detailSaving?'正在保存…':d.touched?'有未保存修改':l?'已保存 · '+l.cat+'（'+l.by+'，'+l.at+'）':'未标注'),S.assign[c.id]?h('span',{class:'muted small'},'分给 '+S.assign[c.id]):null,h('span',{class:'annotation-exec'},'执行结果：'+((c.hu||{}).exec||executionEmpty(c))));}
 function annotationAudit(c){const au=S.audit[c.id]||[];return h('details',{class:'plain annotation-audit'},h('summary',null,'修改记录（'+au.length+'）'),au.length?h('ol',{class:'audit'},au.map(a=>h('li',null,a.at+'　'+a.by+'　'+a.text))):h('p',{class:'muted small'},'还没有记录'));}
 function renderMarkBB(c){renderMark(c);}
 function renderMark(c){
@@ -1828,7 +1833,7 @@ function renderBodyOld(c){
   b1.append(h('div',{class:'text',style:'font-size:15px'},c.x||'（空）'),h('div',{class:'chain',style:'border-top:0;padding-top:0;margin-top:4px'},c.speak?h('span',null,'发言 ',h('b',null,c.speak)):null,h('span',null,'被举报 ',h('b',null,c.rt||'—')),amtSpan(c),c.xStar?tag('全星号','red'):null));
   b1.append(h('div',{class:'compare space'},
     h('div',{class:'act'},h('span',null,'AI 建议'),h('b',null,c.aiAct),h('small',null,[c.aiRaw&&c.aiRaw!==c.aiAct?'原值 '+c.aiRaw:'',rid?'命中 '+rid:'',a.grade?'程度 '+a.grade:'',a.conf?'置信度 '+a.conf:''].filter(Boolean).join(' · ')),h('div',{class:'line'},'AI 检测 ',h('b',null,c.dt||(c.pending?'待取证':'—')),c.dlag!=null?'　举报后 '+lagText(c.dlag):'',c.aiAfter?h('span',{style:'color:#b86e12'},'　晚于客服处理'):null)),
-    h('div',{class:'act hu'},h('span',null,'客服处理'),h('b',null,c.huAct),h('small',null,'原值 '+c.huRaw+(u.codeDesc&&u.codeDesc!==c.huRaw?'（'+u.codeDesc+'）':'')),h('div',{class:'line'},h('b',null,c.h),' · '+tn(c.team)+' · 处理 ',h('b',null,c.ht||'—'),'　举报后 '+lagText(c.lag)),h('div',{class:'line',style:'border-top:0;padding-top:0;margin-top:2px'},'执行结果：'+(execShort(c,true)||(c.pending?'待取证':'后台为空'))+(u.prior!=null?'　此前处理 '+u.prior+' 次':'')))));
+    h('div',{class:'act hu'},h('span',null,'客服处理'),h('b',null,c.huAct),h('small',null,'原值 '+c.huRaw+(u.codeDesc&&u.codeDesc!==c.huRaw?'（'+u.codeDesc+'）':'')),h('div',{class:'line'},h('b',null,c.h),' · '+tn(c.team)+' · 处理 ',h('b',null,c.ht||'—'),'　举报后 '+lagText(c.lag)),h('div',{class:'line',style:'border-top:0;padding-top:0;margin-top:2px'},'执行结果：'+(execShort(c,true)||executionEmpty(c))+(u.prior!=null?'　此前处理 '+u.prior+' 次':'')))));
   body.append(m1);
   const cnt=cmpCount(c);
   const [m2,b2]=module('AI 检测上下文（'+cnt.all+' 句）与 GM 原聊天核对',true,mk('按 AI 当时收到的发言逐句核对',true));m2.id='modCtx';
@@ -2002,7 +2007,7 @@ renderAll();syncBadge();
 
 </script>
 <script>
-/* 云上页面 0.3.11 */
+/* 云上页面 0.3.12 */
 // 云上页面的启动：从链接 # 后面拿钥匙 → 统一登录 → 读腾讯云存储里的 index.bin / data.bin（浏览器里解密、解压）→ 叠上同事在云上的改动
 // → 交给同一份 Demo 页面（page.js）。页面上的保存写成加密条目放回云上；每 20 秒列一次目录拉同事的改动。
 // 负责人电脑开着时会把云上的改动收进库；电脑关着也不影响这里看、标。
