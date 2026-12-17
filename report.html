@@ -1693,7 +1693,7 @@ function renderBodyOld(c){
   const cnt=cmpCount(c);const rows=c.rows;
   const [m2,b2]=module('AI 上下文 × GM 原聊天（'+rows.length+' 句）',true,mk('改动：一句一行，后面写对没对上、谁引用了',true));m2.id='modCtx';
   const seg=h('span',{class:'segw',id:'cmpSeg'});refreshSeg(c,seg,cnt);
-  b2.append(h('div',{class:'ctx-tools'},seg,searchBox(c,'cmp'),h('span',{class:'muted small'},gmAwaitingEvidence(c)?'GM 原聊天待取证':'GM 原聊天 '+((c.gw||{}).f||'—')+' ～ '+((c.gw||{}).t||'—')+' · '+fmt(c.chatN)+' 句（AI 窗口外只列变星和被引用的）')));
+  b2.append(h('div',{class:'ctx-tools'},seg,searchBox(c,'cmp'),h('span',{class:'muted small'},gmAwaitingEvidence(c)?'GM 原聊天待取证':'GM 原聊天 '+((c.gw||{}).f||'—')+' ～ '+((c.gw||{}).t||'—')+' · '+fmt(c.chatN)+' 句（AI 聊天记录时段以外，仅列变星和被引用的发言）')));
   b2.append(h('div',{id:'tl-cmp'}));body.append(m2);fillCmp(c);
   const [m3,b3]=module('AI 怎么判的',false,mk('改动：说明和规则合在一块',true));
   b3.append(kv([['AI 结论',a.verdict],['程度 / 类型',[a.grade,a.type].filter(Boolean).join(' · ')||'—'],['命中规则',(rid||'—')+' · '+c.aiRaw],['动作说明',a.ruleTxt||(c.pending?'（待取证：插件接上后自动补）':'（后台没有动作说明）')],['理由',a.reason||(c.pending?'（待取证：插件接上后自动补）':'（AI 没有给出理由）')],a.recheck?['重检','后台标记已重检']:null]));
@@ -1709,10 +1709,10 @@ function renderBodyOld(c){
   b9.append(kv([['举报ID',c.rid],['被举报用户ID',c.uid],['渠道',c.ch],['举报类型',c.ty],['储值',c.amtTxt],c.q?['充值档',c.q]:null,c.smp?['抽样层',c.smp.stratum+'（N='+c.smp.N+'，n='+c.smp.n+'，权重 '+c.smp.w+'）']:null,['方向',c.dir]]));
   body.append(m9);
 }
-function refreshSeg(c,seg,cnt){const mode=S.ctxMode[c.id]||'key';[['key','关键证据'],['all','全部'],['star','变星'],['cite','被引用'],['notai','AI 没看到'],['nofetch','GM 没取这段'],['nogm','GM 里没找到']].forEach(([k,t])=>{if(!['key','all'].includes(k)&&!cnt[k])return;seg.append(h('button',{type:'button',class:mode===k?'on':'','aria-pressed':mode===k,onclick:()=>{S.ctxMode[c.id]=k;fillCmp(c);clear(seg);refreshSeg(c,seg,cnt);}},t+' '+cnt[k]));});}
+function refreshSeg(c,seg,cnt){const mode=S.ctxMode[c.id]||'key';[['key','关键证据'],['all','全部'],['star','变星'],['cite','被引用'],['notai','未和 AI 对上'],['nofetch','GM 没取这段'],['nogm','GM 里没找到']].forEach(([k,t])=>{if(!['key','all'].includes(k)&&!cnt[k])return;seg.append(h('button',{type:'button',class:mode===k?'on':'','aria-pressed':mode===k,onclick:()=>{S.ctxMode[c.id]=k;fillCmp(c);clear(seg);refreshSeg(c,seg,cnt);}},t+' '+cnt[k]));});}
 function fillCmp(c){
   const box=$('tl-cmp');if(!box)return;clear(box);const q=(S.ctxQ[c.id+'|cmp']||'').trim();const mode=S.ctxMode[c.id]||'key',keys=keyEvidenceIndices(c);let n=0;
-  const wrap=h('div',{class:'mtab'},h('div',{class:'mrow head'},h('span',null,'时间'),h('span',null,'发言'),h('span',null,'和 GM 原聊天对上了吗'),h('span',null,'引用')));
+  const wrap=h('div',{class:'mtab'},h('div',{class:'mrow head'},h('span',null,'时间'),h('span',null,'发言'),h('span',null,'AI 与 GM 核对结果'),h('span',null,'引用')));
   c.rows.forEach((r,i)=>{
     if(mode==='key'&&!keys.has(i))return;if(mode==='star'&&!(r.f&16))return;if(mode==='cite'&&!(r.ai||r.kf))return;if(mode==='notai'&&(r.f&2))return;if(mode==='nofetch'&&!(r.f&64))return;if(mode==='nogm'&&!((r.f&8)&&!(r.f&64)))return;
     if(q&&(r.x||'').indexOf(q)<0&&(r.gx||'').indexOf(q)<0)return;n++;
@@ -1721,7 +1721,7 @@ function fillCmp(c){
     if(gmAwaitingEvidence(c))st=[tag('待取证','warn')];
     else if(r.f&64)st=[gwTag(c)];
     else if((r.f&2)&&(r.f&4))st=star?[star]:[h('span',{class:'ok'},'对上')];
-    else if(!(r.f&2))st=[tag((r.f&32)?'AI 没看到 · 窗口外':'AI 没看到',''),star];
+    else if(!(r.f&2))st=[h('span',{class:'tag',title:'GM 聊天里有这句，但按文字和时间，没能与本次取到的 AI 聊天记录对上。'+((r.f&32)?'程序将它归为 AI 聊天记录首尾时间以外的发言；没有取得 AI 聊天记录或时间时，也会归入这一组。':'可能未包含这句，也可能存在文字或时间差异。')+'不能仅凭此标记认定 AI 漏判，也不表示一定是 AI 检测之后说的。'},'未和 AI 聊天记录对上'),star];
     else st=[tag('GM 里没找到','warn')];
     const rf=[r.ai?tag('AI 引用','warn'):null,r.kf?tag('客服引用','normal'):null];
     wrap.append(h('div',{class:'mrow'+((r.f&1)?' rep':'')+((r.f&16)?' star':'')+(!(r.f&2)?' notai':''),id:'r-'+c.id+'-'+i},h('span',{class:'t'},r.t||''),h('span',{class:'x'},(r.f&1)?tag('举报原句','review'):null,(r.f&1)?' ':null,markMulti(r.x,[[r.ai,''],[r.kf,'kf'],[q?[q]:[],'q']]),r.gx?h('span',{class:'gx'},'GM 原文：'+r.gx+(r.gt?'（'+r.gt+'）':'')):(r.gt?h('span',{class:'gx'},'GM 时间 '+r.gt):null)),h('span',{class:'st'},st),h('span',{class:'rf'},rf)));
@@ -1825,7 +1825,7 @@ renderAll();syncBadge();
 
 </script>
 <script>
-/* 云上页面 0.3.7 */
+/* 云上页面 0.3.8 */
 // 云上页面的启动：从链接 # 后面拿钥匙 → 统一登录 → 读腾讯云存储里的 index.bin / data.bin（浏览器里解密、解压）→ 叠上同事在云上的改动
 // → 交给同一份 Demo 页面（page.js）。页面上的保存写成加密条目放回云上；每 20 秒列一次目录拉同事的改动。
 // 负责人电脑开着时会把云上的改动收进库；电脑关着也不影响这里看、标。
