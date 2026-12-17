@@ -373,7 +373,7 @@ html:has(#detail[open]){overflow:hidden}
 </div>
 <div class="view" id="vAdmin" hidden>
 <section class="panel" id="adminPanel"></section>
-<section class="panel"><h2>口径</h2><p id="population"></p><div id="kouDr"><p class="muted small space">每条判两件事：客服处理得对不对、AI 判得对不对，都拿“应处理为”去比。动作分四类：不处罚、警告、处罚、人工二审；人工二审是流程动作，不排轻重。</p><p class="muted small space">客服的成绩只看质检结果（需调整 ÷ 已质检），不拿“与 AI 不一致率”算；不一致率来自全量，只用来校准 AI，也不等于 AI 错误率。抽检 = 和 AI 不一致的样本 + 一致的样本；差异样本按“方向 × 充值档”分层，分类按抽样权重还原。</p><p class="muted small space">“系统预判”和“按备注整理”是程序算的，单独标出，不当成人工结论，标注的人可以直接改。变星：GM 记录里两个审核结果有一个不是 pass 就算。新版 AI 试跑的规则原文来自“处罚建议调整261203”。</p></div><div id="kouBb" hidden><p class="muted small space">奔奔没有 AI，每条只判客服处理得对不对：先定“应处理为”，再和客服的动作比。言论、昵称、头像三类举报在同一份举报后台导出里，按类型分开抽、分开看，判法一样。动作分四类：不处罚、警告、处罚、人工二审；人工二审是流程动作，不排轻重。</p><p class="muted small space">客服的成绩只看质检结果（需调整 ÷ 已质检）。按「抽检设置」分配言论、昵称、头像的名额，先满足每个客服的最低抽检量，再按类型随机抽取。变星：GM 记录里两个审核结果有一个不是 pass 就算。</p></div><p class="muted small space" id="sampRule"></p><footer class="space" id="privacy"></footer></section>
+<section class="panel"><h2>口径</h2><p id="population"></p><div id="kouDr"><p class="muted small space">每条判两件事：客服处理得对不对、AI 判得对不对，都拿“应处理为”去比。动作分四类：不处罚、警告、处罚、人工二审；人工二审是流程动作，不排轻重。</p><p class="muted small space">客服的成绩只看质检结果（需调整 ÷ 已质检），不拿“与 AI 不一致率”算；不一致率来自全量，只用来校准 AI，也不等于 AI 错误率。抽检 = 和 AI 不一致的样本 + 一致的样本；差异样本按“方向 × 充值档”分层，分类按抽样权重还原。</p><p class="muted small space">“系统预判”和“按备注整理”是程序算的，单独标出，不当成人工结论，标注的人可以直接改。变星：GM 记录里两个审核结果有一个不是 pass 就算。新版 AI 试跑的规则原文来自“处罚建议调整261203”。</p></div><div id="kouBb" hidden><p class="muted small space">奔奔没有 AI，每条只判客服处理得对不对：先定“应处理为”，再和客服的动作比。言论、昵称、头像三类举报在同一份举报后台导出里，按类型分开抽、分开看，判法一样。动作分四类：不处罚、警告、处罚、人工二审；人工二审是流程动作，不排轻重。</p><p class="muted small space">客服的成绩只看质检结果（需调整 ÷ 已质检）。按「抽检设置」分配言论、昵称、头像的名额，先满足每个客服的最低抽检量，再按类型随机抽取。聊天原文本日志仅按被举报 UID 查询，可能跨频道；审核接口结果不能直接确认游戏内是否变星。</p></div><p class="muted small space" id="sampRule"></p><footer class="space" id="privacy"></footer></section>
 </div>
 </main>
 <dialog id="detail" aria-labelledby="dTitle"><header class="drawer-head"><div class="drawer-title"><div><span class="tag">举报详情 · 质检</span><h2 id="dTitle"></h2></div><button type="button" id="dClose" aria-label="关闭举报详情">关闭</button></div><div class="pager" style="margin-top:8px"><span id="dPos"></span><div><label class="small muted" id="dAsgWrap">分配给 <select id="dAsg"></select></label><button type="button" id="dPrev">上一条</button><button type="button" id="dNext">下一条</button></div></div><div class="mark" id="dMark"></div></header><div id="dBody" class="drawer-body"></div><div id="detailUndo" class="annotation-undo" hidden role="status"><span id="detailUndoText"></span><button type="button" id="detailUndoBtn">撤销并回到上一条</button><button type="button" id="detailReviewBtn">打开上一条</button></div></dialog>
@@ -1330,7 +1330,7 @@ function renderAdminBB(p){
     ['查询时的昵称','奔奔 GM 查询文件','与举报时的昵称并排核对',[can()]],
     ['现在的头像','奔奔 GM 玩家信息','用负责人的奔奔 GM 登录只读取（取证插件）',[todo('待取证'),' 用来看客服处理以后头像改掉没有']],
     ['头像图片','导出里的头像地址','页面里直接显示大图',[can(),' 地址打不开的显示占位']],
-    ['GM 原聊天、变星','奔奔 GM 聊天记录（两个审核结果）','用负责人的奔奔 GM 登录只读取',[todo('待取证')]],
+    ['GM 原聊天、审核结果','奔奔 GM 聊天原文本日志','按被举报 UID 只读补取，可能跨频道',[tag('按案例查看取证状态','grey')]],
     ['执行结果、此前处理次数','奔奔 GM 查询文件','按处理记录显示，缺失的待取证',[can()]],
     ['客服引用','处理备注里「时间 [原句]」','开新一批时从处理备注里拆出来；取证后对上 GM 原聊天那句',[can()]],
     ['处理量','导出的全量','开新一批时算',[can(),hasBB?'':' 还没开过，抽检设置先按二线周报试算：'+(v.period||'—')+' 奔奔举报后台已处理 '+fmt(v.n)+' 条（二线周报一条举报算一条，按单合并后会少一些）']],
@@ -1665,9 +1665,9 @@ function renderBodyBB(c){
   b1.append(h('div',{class:'act space'},h('span',null,'客服处理'),h('b',null,c.huAct),h('small',null,'原值 '+c.huRaw),h('div',{class:'line'},h('b',null,c.h),' · '+tn(c.team)+' · 处理 ',h('b',null,c.ht||'—'),'　举报后 '+lagText(c.lag)),h('div',{class:'line',style:'border-top:0;padding-top:0;margin-top:2px'},'执行结果：'+(execShort(c,true)||(c.pending?'待取证':(k==='speech'?'后台为空':'—')))+(u.prior!=null?'　此前处理 '+u.prior+' 次':''))));
   body.append(m1);
   if(k==='speech'){const rows=c.rows;const cnt={key:keyEvidenceIndices(c).size,all:rows.length,star:rows.filter(r=>r.f&16).length,kf:rows.filter(r=>r.kf).length};
-  const [m2,b2]=module('GM 原聊天（'+rows.length+' 句）',true,mk('新增',false));m2.id='modCtx';
+  const [m2,b2]=module((bbChatInfo(c)?'GM 该玩家发言':'GM 原聊天')+'（'+rows.length+' 句）',true,mk('新增',false));m2.id='modCtx';
   const seg=h('span',{class:'segw',id:'cmpSeg'});refreshSegBB(c,seg,cnt);
-  b2.append(h('div',{class:'ctx-tools'},seg,searchBox(c,'gm'),h('span',{class:'muted small'},gmAwaitingEvidence(c)?'GM 原聊天待取证':'GM 原聊天 '+((c.gw||{}).f||'—')+' ～ '+((c.gw||{}).t||'—')+' · '+fmt(c.chatN)+' 句'+(c.chatN>rows.length?'（只列举报原句往前 150 句和变星、被引用的）':''))),h('div',{id:'tl-gm'}));
+  b2.append(h('div',{class:'ctx-tools'},seg,searchBox(c,'gm'),h('span',{class:'muted small',title:bbChatInfo(c)?.scopeNote||''},bbChatInfo(c)?bbChatSummary(c):gmAwaitingEvidence(c)?'GM 原聊天待取证':'GM 原聊天 '+((c.gw||{}).f||'—')+' ～ '+((c.gw||{}).t||'—')+' · '+fmt(c.chatN)+' 句'+(c.chatN>rows.length?'（只列举报原句往前 150 句和变星、被引用的）':''))),h('div',{id:'tl-gm'}));
   body.append(m2);fillGm(c);
   const km=kqMasked(c);
   const [m4,b4]=module('客服引用（'+c.kq.length+' 句'+(km?' · 变星 '+km:'')+'）',false);
@@ -1680,6 +1680,26 @@ function renderBodyBB(c){
   body.append(m9);
 }
 function hasEvidenceMark(v){return Array.isArray(v)?v.length>0:!!v;}
+function bbChatInfo(c){return isBBc(c)&&c.chatEvidence?.source==='benben_tga_278'?c.chatEvidence:null;}
+function bbChatSummary(c){
+  const chat=bbChatInfo(c),g=c.gw||{};if(!chat)return '';
+  if(chat.status==='matched')return '原句前 '+chat.beforeCount+' 条、后 '+chat.afterCount+' 条'+(g.f&&g.t?' · '+g.f+' ～ '+g.t:'');
+  const state={ambiguous:chat.candidateCount>1?'原句有多个候选，待核对':'原句待核对',not_found:'未定位原句',query_failed:'查询失败，待重新取证',incomplete:'已取得记录，原句或取证范围待核对'}[chat.status]||'GM 原聊天待取证';
+  const scope=chat.anchorMode==='report_time'&&chat.beforeCount!=null&&chat.afterCount!=null?' · 按举报时间取前 '+chat.beforeCount+' 条、后 '+chat.afterCount+' 条':chat.selectedCandidate?(chat.candidateCount>1?' · 先展示最近候选附近记录':' · 先展示可核对候选附近记录'):'';
+  return state+scope+(chat.reason?' · '+chat.reason:'');
+}
+function gmMode(c){return S.ctxMode[c.id]||(bbChatInfo(c)?'all':'key');}
+function bbGmStatus(c,r){
+  if(!bbChatInfo(c))return (r.f&16)?h('span',{class:'tag red',title:'GM 状态 '+(r.raw||'')},'变星'):h('span',{class:'ok'},'正常发出');
+  const labels={pass:'审核通过',risky:'审核有风险',review:'需复审',fail:'调用失败',unknown:'未返回'},m=r.moderation;
+  const returned=m?Object.values(m).filter(v=>v!=null&&v!==''):[];
+  const known=[...new Set(returned.map(v=>String(v).toLowerCase()).filter(v=>labels[v]&&v!=='unknown'))];
+  const states=r.status&&r.status!=='unknown'&&labels[r.status]?[r.status]:known;
+  const problems=states.filter(s=>s!=='pass'),state=problems.length?'warn':states.includes('pass')?'normal':'grey';
+  const label=problems.length?problems.map(s=>labels[s]).join('、'):states.includes('pass')?(m&&Object.values(m).some(v=>String(v||'').toLowerCase()!=='pass')?'部分审核通过':labels.pass):returned.length?'审核结果待核对':labels.unknown;
+  const details=m?[['netease','网易'],['wechat','微信'],['douyin','抖音']].map(([k,n])=>n+'：'+(m[k]||'未返回')).join('；'):'';
+  return h('span',{title:details},tag(label,state),h('span',{class:'gx'},'无法确认变星'));
+}
 function gmAwaitingEvidence(c){const st=(c.evidenceState||{}).chat,g=c.gw||{};return st==='待取证'||(!st&&c.pending&&c.chatN==null&&!g.f&&!g.t);}
 // 旧样本把两侧按时间混排，引用行号仍指向原数组。AI 的相邻句只能从 AI 输入中找。
 function keyEvidenceIndices(c){
@@ -1697,15 +1717,15 @@ function keyEvidenceIndices(c){
   return keep.size?keep:new Set(order);
 }
 function evidenceScope(box,n,total,mode){box.append(h('p',{class:'muted small space'},'当前显示 '+n+' / '+total+' 句'+(mode==='key'?'；关键句含前后各一句，可切“全部”查看。':'')));}
-function refreshSegBB(c,seg,cnt){const mode=S.ctxMode[c.id]||'key';[['key','关键证据'],['all','全部'],['star','变星'],['kf','客服引用']].forEach(([k,t])=>{if(!['key','all'].includes(k)&&!cnt[k])return;seg.append(h('button',{type:'button',class:mode===k?'on':'','aria-pressed':mode===k,onclick:()=>{S.ctxMode[c.id]=k;fillGm(c);clear(seg);refreshSegBB(c,seg,cnt);}},t+' '+cnt[k]));});}
+function refreshSegBB(c,seg,cnt){const mode=gmMode(c);[['key','关键证据'],['all','全部'],['star','变星'],['kf','客服引用']].forEach(([k,t])=>{if(!['key','all'].includes(k)&&!cnt[k])return;seg.append(h('button',{type:'button',class:mode===k?'on':'','aria-pressed':mode===k,onclick:()=>{S.ctxMode[c.id]=k;fillGm(c);clear(seg);refreshSegBB(c,seg,cnt);}},t+' '+cnt[k]));});}
 function fillGm(c){
-  const box=$('tl-gm');if(!box)return;clear(box);const q=(S.ctxQ[c.id+'|gm']||'').trim();const mode=S.ctxMode[c.id]||'key',keys=keyEvidenceIndices(c);let n=0;
-  const wrap=h('div',{class:'mtab'},h('div',{class:'mrow head'},h('span',null,'时间'),h('span',null,'发言'),h('span',null,'GM 状态'),h('span',null,'引用')));
+  const box=$('tl-gm');if(!box)return;clear(box);const q=(S.ctxQ[c.id+'|gm']||'').trim();const mode=gmMode(c),keys=keyEvidenceIndices(c),chat=bbChatInfo(c);let n=0;
+  const wrap=h('div',{class:'mtab'},h('div',{class:'mrow head'},h('span',null,'时间'),h('span',null,'发言'),h('span',null,chat?'GM 审核结果':'GM 状态'),h('span',null,'引用')));
   c.rows.forEach((r,i)=>{
     if(mode==='key'&&!keys.has(i))return;if(mode==='star'&&!(r.f&16))return;if(mode==='kf'&&!r.kf)return;if(q&&(r.x||'').indexOf(q)<0)return;n++;
-    wrap.append(h('div',{class:'mrow'+((r.f&1)?' rep':'')+((r.f&16)?' star':''),id:'g-'+c.id+'-'+i},h('span',{class:'t'},r.t||''),h('span',{class:'x'},(r.f&1)?tag('举报原句','review'):null,(r.f&1)?' ':null,markMulti(r.x,[[r.kf,'kf'],[q?[q]:[],'q']])),h('span',{class:'st'},(r.f&16)?h('span',{class:'tag red',title:'GM 状态 '+(r.raw||'')},'变星'):h('span',{class:'ok'},'正常发出')),h('span',{class:'rf'},r.kf?tag('客服引用','normal'):null)));
+    wrap.append(h('div',{class:'mrow'+((r.f&1)?' rep':'')+((r.f&16)?' star':''),id:'g-'+c.id+'-'+i},h('span',{class:'t'},r.t||''),h('span',{class:'x'},(r.f&1)?tag('举报原句','review'):null,(r.f&1)?' ':null,markMulti(r.x,[[r.kf,'kf'],[q?[q]:[],'q']]),chat?h('span',{class:'gx'},'发言 UID '+(r.uid||'未返回')):null),h('span',{class:'st'},bbGmStatus(c,r)),h('span',{class:'rf'},r.kf?tag('客服引用','normal'):null)));
   });
-  if(n)box.append(wrap);else box.append(h('p',{class:'muted space'},c.rows.length?'没有符合的句子':(c.pending?'GM 原聊天'+'（待取证：插件接上后自动补）':'GM 原聊天为空')));evidenceScope(box,n,c.rows.length,mode);
+  if(n)box.append(wrap);else box.append(h('p',{class:'muted space'},c.rows.length?'没有符合的句子':chat?bbChatSummary(c):(c.pending?'GM 原聊天'+'（待取证：插件接上后自动补）':'GM 原聊天为空')));evidenceScope(box,n,c.rows.length,mode);
 }
 function qrowsBox(title,items,emptyText,c,kind){
   const box=h('div',null,h('h3',null,title));
@@ -1765,6 +1785,13 @@ function quoteStatus(c,e,kind){
   return star==null?'':star?'m':'p';
 }
 function evTag(e,c,kind){
+  const bbChat=bbChatInfo(c);
+  if(bbChat){
+    if(['pending','query_failed'].includes(bbChat.status))return tag('待取证','warn');
+    if(bbChat.status==='incomplete')return tag('待核对','warn');
+    if(e.row!=null&&c.rows[e.row])return bbGmStatus(c,c.rows[e.row]);
+    return tag(['ambiguous','not_found'].includes(bbChat.status)?'未定位引用':'未匹配到引用','grey');
+  }
   const s=quoteStatus(c,e,kind);
   if(s==='m')return tag('变星','red');
   if(s==='p')return tag(isBBc(c)?'正常发出':'未变星','');
@@ -1975,7 +2002,7 @@ renderAll();syncBadge();
 
 </script>
 <script>
-/* 云上页面 0.3.10 */
+/* 云上页面 0.3.11 */
 // 云上页面的启动：从链接 # 后面拿钥匙 → 统一登录 → 读腾讯云存储里的 index.bin / data.bin（浏览器里解密、解压）→ 叠上同事在云上的改动
 // → 交给同一份 Demo 页面（page.js）。页面上的保存写成加密条目放回云上；每 20 秒列一次目录拉同事的改动。
 // 负责人电脑开着时会把云上的改动收进库；电脑关着也不影响这里看、标。
