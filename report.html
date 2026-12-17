@@ -23,7 +23,7 @@ footer { font-size:12px; color:var(--muted); }
 
 /* 顶部导航 */
 .appbar { position:sticky; top:0; z-index:9; background:#0f2a45; box-shadow:0 2px 12px rgba(10,30,50,.18); }
-.appbar-in { max-width:1760px; margin:0 auto; padding:0 24px; height:56px; display:flex; align-items:center; gap:20px; }
+.appbar-in { width:100%; margin:0 auto; padding:0 24px; height:56px; display:flex; align-items:center; gap:20px; }
 .brand { display:flex; align-items:center; gap:10px; color:#fff; flex:none; }
 .brand-mark { display:grid; place-items:center; width:30px; height:30px; border-radius:8px; background:var(--blue); font-weight:800; font-size:15px; color:#fff; }
 .brand b { font-size:15px; letter-spacing:.04em; white-space:nowrap; }
@@ -52,13 +52,13 @@ footer { font-size:12px; color:var(--muted); }
 .prod button.on, .prod button.on:hover:enabled { background:var(--blue); color:#fff; }
 /* 页头 */
 .ctxbar { background:#fff; border-bottom:1px solid var(--line); }
-.ctx-in { max-width:1760px; margin:0 auto; padding:14px 24px; display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; }
+.ctx-in { width:100%; margin:0 auto; padding:14px 24px; display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; }
 .eyebrow { margin:0; color:#55738b; font-size:11px; font-weight:700; letter-spacing:.12em; }
 .tb-scope { color:var(--muted); font-size:12px; margin-top:2px; }
 .ctx-right { display:flex; align-items:center; gap:8px; flex-wrap:wrap; } .ctx-right p { margin-right:4px; }
 .ctx-right button { height:28px; padding:0 10px; font-size:12px; }
 
-main { max-width:1760px; margin:0 auto; padding:20px 24px 56px; }
+main { width:100%; margin:0 auto; padding:20px 24px 56px; }
 .panel { background:#fff; border:1px solid #d9e3eb; border-radius:12px; box-shadow:var(--shadow); padding:18px 20px; margin-bottom:16px; position:relative; }
 .panel-head { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; } .panel-head h2 { margin:0; }
 .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; } .grid2>.panel { margin-bottom:16px; }
@@ -2036,7 +2036,7 @@ renderAll();syncBadge();
 
 </script>
 <script>
-/* 云上页面 0.3.14 */
+/* 云上页面 0.3.15 */
 // 云上页面的启动：从链接 # 后面拿钥匙 → 统一登录 → 读腾讯云存储里的 index.bin / data.bin（浏览器里解密、解压）→ 叠上同事在云上的改动
 // → 交给同一份 Demo 页面（page.js）。页面上的保存写成加密条目放回云上；每 20 秒列一次目录拉同事的改动。
 // 负责人电脑开着时会把云上的改动收进库；电脑关着也不影响这里看、标。
