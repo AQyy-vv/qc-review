@@ -767,7 +767,7 @@ function persist(url,body,onOk,onError){SYNC.q.push({url,body,onOk,onError});syn
 async function pump(){
   if(SYNC.busy||!SYNC.q.length||typeof fetch==='undefined')return;SYNC.busy=true;const it=SYNC.q[0];
   try{
-    const r=BACKEND?await BACKEND.post(it.url,it.body):await fetch(it.url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':ME.csrf||''},credentials:'same-origin',body:JSON.stringify(it.body)});
+    const r=BACKEND?await BACKEND.post(it.url,it.body):await fetch(it.url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':ME.csrf||'','X-Data-Epoch':(DATA.app||{}).dataEpoch||''},credentials:'same-origin',body:JSON.stringify(it.body)});
     const j=await r.json().catch(()=>({}));
     if(r.status===401){SYNC.login=true;SYNC.busy=false;if(it.onError)it.onError('登录已失效，请重新登录',false);syncBadge();return;}
     if(!r.ok&&r.status>=400&&r.status<500&&r.status!==408&&r.status!==429){SYNC.q.shift();SYNC.err='没存上：'+(j.error||('出错了 '+r.status));if(it.onError)it.onError(SYNC.err,true);}
@@ -798,6 +798,7 @@ function applyChanges(j){let any=false;
 function applyReviewers(names){REVIEWERS.splice(0,REVIEWERS.length,...[...new Set(names.filter(n=>typeof n==='string'&&n.trim()).map(n=>n.trim()))]);DATA.reviewers=REVIEWERS;S.asg.who=S.asg.who.filter(n=>REVIEWERS.includes(n));fillFilters();renderAssign();renderDesk();if($('detail').open){const c=current();if(c)fillDetailAssign(c);}}
 async function poll(){if(SYNC.q.length||SYNC.busy||SYNC.login||typeof fetch==='undefined')return;
   try{const r=BACKEND?await BACKEND.changes(S.rev):await fetch('/api/changes?since='+S.rev,{credentials:'same-origin'});if(r.status===401){SYNC.login=true;syncBadge();return;}if(!r.ok)return;const j=await r.json();
+    if(Object.prototype.hasOwnProperty.call(j,'dataEpoch')&&j.dataEpoch!==((DATA.app||{}).dataEpoch||'')){NEWD=true;if(!maybeReload()){SYNC.err='数据已清理，请保留需要的备注并刷新页面';syncBadge();}return;}
     if(j.dataChanged){NEWD=true;if(maybeReload())return;}
     if(newVersion(j.ver))return;
     if(SYNC.q.length||!(j.rev>S.rev))return;const open=$('detail').open?S.cur:null;
@@ -1146,15 +1147,15 @@ function renderAdmin(){
   const m1=newBatchModule('dr');
   const [m5,b5]=module('数据从哪来',true,mk('新增',false));m5.id='srcModule';
   const can=t=>tag('能取','normal'),srcRows=[
-    ['举报原文、举报时间、处理客服、客服处理时间、客服动作、处理备注、同组记录、充值','GM 举报后台导出（CSV）','每期拖原始导出进「开新一批」，不用自己清洗',[can(),' 清洗规则沿用 Codex；12-16 拿两期原始文件重跑，'+cleanFacts()]],
+    ['举报原文、举报时间、处理客服、客服处理时间、客服动作、处理备注、同组记录、充值','GM 举报后台导出（CSV）','每期拖原始导出进「开新一批」，不用自己清洗',[can(),' 清洗规则沿用 Codex，保留原件和每期清洗记录']],
     ['AI 建议、程度、命中规则','GM 举报后台导出（CSV）','开新一批时一起读',[can()]],
     ['AI 理由、AI 检测时间、AI 上下文、AI 引用','GM 后台 AI 详情','运行「每周抽检.cmd」，用专用 GM 登录按入选举报 ID 只读补取',[tag('按案例查看取证状态','grey')]],
     ['GM 原聊天、变星','GM 聊天记录（两个审核结果）','每周流程按 AI 上下文的起止时间只读补取；旧批保留原有实际查询范围',[tag('按案例查看取证状态','grey'),' 原文核对和游戏内变星分开看，未取得的时间段明确显示']],
     ['执行结果、此前处理次数、后台异常','GM 处理记录','每周流程按同举报 ID 核对后补入具体处罚和后台异常原文',[tag('按案例查看取证状态','grey'),' 空详情、查询失败分开显示；有原文不等于执行成功']],
     ['处理量、与 AI 不一致率','导出的全量','开新一批时算',[can()]],
-    ['一致样本','同一份导出','开新一批时和差异样本一起抽，差异 : 一致按抽检设置',[can(),' 11-24～11-29 那 200 条是 18885 抽的']],
+    ['一致样本','同一份导出','开新一批时和差异样本一起抽，差异 : 一致按抽检设置',[can()]],
     teamSource('dr'),
-    ['应处理为、分类、客服问题、AI 问题、说明','同事标注','标注时',[can(),' 上期的应处理为和问题是按备注整理的']],
+    ['应处理为、分类、客服问题、AI 问题、说明','同事标注','标注时',[can()]],
     ['已发给团队','负责人点「标记已发送」','发群后',[can(),' 团队确认 / 有异议要接团队复议链接']]];
   b5.append(h('div',{class:'overflow'},h('table',null,h('thead',null,h('tr',null,h('th',null,'页面上的'),h('th',null,'从哪来'),h('th',null,'正式版怎么取'),h('th',null,'现在'))),h('tbody',null,srcRows.map(x=>h('tr',null,h('td',null,x[0]),h('td',null,x[1]),h('td',null,x[2]),h('td',null,x[3])))))));
   const mt=rosterModule();
@@ -1169,10 +1170,11 @@ function renderAdmin(){
   const addTag=(arr,base,ph,what)=>{const inp=h('input',{type:'text',placeholder:ph,style:'width:180px'});return h('div',{class:'form-row'},inp,h('button',{type:'button',onclick:()=>{const v=inp.value.trim();if(v&&!arr.includes(v)&&!base.includes(v)){arr.push(v);persistUi('新加'+what+'：'+v);reopen();}}},'添加'));};
   const tagChip=(k,field,arr,what)=>{const n=tagUse(k,field);return h('span',{class:'tagline',style:'gap:4px'},tag(k+' · 已用 '+n,''),arr&&arr.includes(k)&&!n?delBtn(arr,k,what):null);};
   b2.append(h('h3',{class:'space'},'客服问题（客服不对时出现，会进团队反馈）'),h('div',{class:'tagline'},K_TAGS.map(k=>tagChip(k,'k')).concat(S.extraK.map(k=>tagChip(k,'k',S.extraK,'客服问题')))),addTag(S.extraK,K_TAGS,'新加客服问题','客服问题'));
-  b2.append(h('h3',{class:'space'},'AI 问题（AI 不对时出现）'),h('div',{class:'tagline'},A_TAGS.map(k=>tagChip(k,'a')).concat(S.extraA.map(k=>tagChip(k,'a',S.extraA,'AI 问题')))),addTag(S.extraA,A_TAGS,'新加 AI 问题','AI 问题'),h('p',{class:'muted small'},'11-24～11-29 的数是按备注整理出来的'));
+  b2.append(h('h3',{class:'space'},'AI 问题（AI 不对时出现）'),h('div',{class:'tagline'},A_TAGS.map(k=>tagChip(k,'a')).concat(S.extraA.map(k=>tagChip(k,'a',S.extraA,'AI 问题')))),addTag(S.extraA,A_TAGS,'新加 AI 问题','AI 问题'));
   const [m3,b3]=module('预判规则',false,mk('新增'));m3.id='rulesModule';
   const e=ck.ershen||{},st=ck.star||{},fb=ck.newFb||{};
   const rules=[['ershen','充值达到二审门槛（旧版）','预选「无异常」','11-24～11-29 '+(e.ershen_total||0)+' 条里 '+(e.ershen_agree||0)+' 条同事标了无异常'],['star','AI 引用的句子当时变星','只提示，不预选','有这个提示的已标 '+(st.flagged_labeled||0)+' 条里 '+(st.agree||0)+' 条是变星；变星 '+(st.star_total||0)+' 条里 '+(st.caught||st.agree||0)+' 条能提示出来'],['kqstar','客服贴的句子里有变星（旧版）','只提示','11-24～11-29 '+(ck.kqStar||0)+' 条'],['aiafter','AI 检测晚于客服处理（旧版）','只提示','11-24～11-29 '+(ck.aiAfter||0)+' 条']];
+  if(!Object.keys(ck).length)rules.forEach(r=>{r[3]='尚无复核数据';});
   /* 12-16 去掉新版 AI 试跑那批以后，只对那批起作用的三条（企微举报 / 客服贴了原句 / 未达门槛）也不列了 */
   b3.append(h('div',{class:'overflow'},h('table',null,h('thead',null,h('tr',null,h('th',null,'认什么'),h('th',null,'怎么用'),h('th',null,'拿真实数据核对'),h('th',null,'启用'))),h('tbody',null,rules.map(([k,a,b4,c4])=>h('tr',null,h('td',null,a),h('td',null,b4),h('td',null,c4),h('td',null,h('button',{type:'button',class:'switch '+(S.preOn[k]?'on':'off'),onclick:()=>{S.preOn[k]=!S.preOn[k];persistUi((S.preOn[k]?'打开':'关掉')+'预判：'+a);renderAdmin();const m=$('rulesModule');if(m)m.open=true;renderRecords();}},S.preOn[k]?'开':'关'))))))));
   const m4=membersModule();
@@ -1227,7 +1229,7 @@ async function startUpload(g){
   try{
     const buf=await NB.file.arrayBuffer();
     const route=packaged?'/api/samples/import?product='+g:'/api/upload?product='+g+'&start='+s+'&end='+e;
-    const r=await fetch(route+'&name='+encodeURIComponent(NB.file.name||(packaged?'samples.json':'upload.csv')),{method:'POST',headers:{'Content-Type':packaged?'application/json':'text/csv','X-CSRF-Token':ME.csrf||''},credentials:'same-origin',body:buf});
+    const r=await fetch(route+'&name='+encodeURIComponent(NB.file.name||(packaged?'samples.json':'upload.csv')),{method:'POST',headers:{'Content-Type':packaged?'application/json':'text/csv','X-CSRF-Token':ME.csrf||'','X-Data-Epoch':(DATA.app||{}).dataEpoch||''},credentials:'same-origin',body:buf});
     const j=await r.json().catch(()=>({error:'服务没有正常返回'}));
     if(!r.ok)throw new Error(j.error||('出错了 '+r.status));
     NB.busy=false;NB.file=null;
@@ -1235,7 +1237,7 @@ async function startUpload(g){
     NB.done=j;NEWB=j.key;NEWD=true;if(!maybeReload()){NB.dup='新的一期已导入。保存或放弃当前修改并关闭详情后，页面会自动切换。';renderAdmin();}
   }catch(err){NB.busy=false;NB.err=(err&&err.message)||'出错了';renderAdmin();}}
 function cleanFacts(){const cl=(DATA.checks||{}).clean;if(!cl||!cl.runs)return '';return cl.runs.map(r=>r.name+' 可比较 '+fmt(r.summary.valid)+'、不一致 '+fmt(r.summary.inconsistent)).join('，')+(cl.runs.every(r=>r.same.summary&&r.same.matrix&&r.same.sample)?'，动作对照表和抽到的 200 条都和 18884 一样':'，有不一样的，见 README');}
-function cleanLine(bb){const cl=(DATA.checks||{}).clean;const okAll=!!(cl&&cl.runs&&cl.runs.every(r=>r.same.summary&&r.same.matrix&&r.same.sample));return h('div',{class:'tagline',id:'cleanLine',style:'margin:0 0 10px'},tag('清洗规则沿用 Codex',okAll||bb?'normal':'warn'),h('span',{class:'muted small'},bb?'按言论、昵称、头像分开抽，剔除已抽过的举报 ID':'12-16 拿两期原始文件重跑：'+cleanFacts()));}
+function cleanLine(bb){return h('div',{class:'tagline',id:'cleanLine',style:'margin:0 0 10px'},tag('清洗规则沿用 Codex','normal'),h('span',{class:'muted small'},bb?'按言论、昵称、头像分开抽，剔除已抽过的举报 ID':'按处理日期清洗，差异与一致分开抽，剔除已抽过的举报 ID'));}
 /* 每次上传的原始文件都原样留档：期次、上传时间、行数、大小、指纹；能下载 */
 function uploadsBox(bb){const ups=(DATA.uploads||[]).filter(u=>u.g===(bb?'bb':'dr'));const box=h('div',{id:'uploadsBox'},h('h3',{class:'space'},'已留档的原始文件'));
   if(!ups.length){box.append(h('p',{class:'muted small'},'还没有上传过'));return box;}
@@ -1244,7 +1246,7 @@ function uploadsBox(bb){const ups=(DATA.uploads||[]).filter(u=>u.g===(bb?'bb':'d
 /* 云上副本（本机页面、负责人看得到）：发群用的链接、最近发布 / 收回、现在发布、换一个链接 */
 const CLD={msg:''};
 const fmtDay=ms=>{const d=new Date(ms),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());};
-async function cloudAct(url,what){CLD.msg='正在'+what+'…';renderAdmin();try{const r=await fetch(url,{method:'POST',headers:{'X-CSRF-Token':ME.csrf||''},credentials:'same-origin'});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('出错了 '+r.status));DATA.app.cloudStatus=j;CLD.msg=what+'好了';}catch(e){CLD.msg=what+'没成：'+e.message;}renderAdmin();const m=$('cloudModule');if(m)m.open=true;}
+async function cloudAct(url,what){CLD.msg='正在'+what+'…';renderAdmin();try{const r=await fetch(url,{method:'POST',headers:{'X-CSRF-Token':ME.csrf||'','X-Data-Epoch':(DATA.app||{}).dataEpoch||''},credentials:'same-origin'});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('出错了 '+r.status));DATA.app.cloudStatus=j;CLD.msg=what+'好了';}catch(e){CLD.msg=what+'没成：'+e.message;}renderAdmin();const m=$('cloudModule');if(m)m.open=true;}
 function cloudModule(){
   const cs=(DATA.app||{}).cloudStatus;if(CLOUD||!cs||!isLead())return null;
   const [m,b]=module('云上副本（电脑关着也能标）',true);m.id='cloudModule';
@@ -1344,7 +1346,7 @@ function rosterModule(){
 }
 /* 成员：统一登录进来过的人；负责人可以把人改成负责人 / 同事，或者停用 */
 const MEM={msg:''};
-async function setRole(u,role,active){try{const r=await fetch('/api/users/'+u.id,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':ME.csrf||''},credentials:'same-origin',body:JSON.stringify({role,active})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('出错了 '+r.status));u.role=role;u.active=active!==false;MEM.msg='已改：'+u.name+' · '+(u.active?(role==='admin'?'负责人':'同事'):'停用');}catch(e){MEM.msg='没改成：'+e.message;}renderAdmin();const m=$('membersModule');if(m)m.open=true;}
+async function setRole(u,role,active){try{const r=await fetch('/api/users/'+u.id,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':ME.csrf||'','X-Data-Epoch':(DATA.app||{}).dataEpoch||''},credentials:'same-origin',body:JSON.stringify({role,active})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('出错了 '+r.status));u.role=role;u.active=active!==false;MEM.msg='已改：'+u.name+' · '+(u.active?(role==='admin'?'负责人':'同事'):'停用');}catch(e){MEM.msg='没改成：'+e.message;}renderAdmin();const m=$('membersModule');if(m)m.open=true;}
 function membersModule(){
   const [m4,b4]=module('成员、登录与运行',false);m4.id='membersModule';const app=DATA.app||{};
   const users=(DATA.users||[]).filter(u=>u.source!=='local');const ro=CLOUD;
@@ -2039,7 +2041,7 @@ renderAll();syncBadge();
 
 </script>
 <script>
-/* 云上页面 0.3.16 */
+/* 云上页面 0.3.17 */
 // 云上页面的启动：从链接 # 后面拿钥匙 → 统一登录 → 读腾讯云存储里的 index.bin / data.bin（浏览器里解密、解压）→ 叠上同事在云上的改动
 // → 交给同一份 Demo 页面（page.js）。页面上的保存写成加密条目放回云上；每 20 秒列一次目录拉同事的改动。
 // 负责人电脑开着时会把云上的改动收进库；电脑关着也不影响这里看、标。
@@ -2077,6 +2079,23 @@ renderAll();syncBadge();
   const url = (key, t, sig, listPrefix) => COS + '/' + (key ? key.split('/').map(enc).join('/') : '') + '?' + (listPrefix ? 'prefix=' + enc(listPrefix) + '&' : '') +
     'q-sign-algorithm=sha1&q-ak=' + L.ak + '&q-sign-time=' + enc(t) + '&q-key-time=' + enc(t) + '&q-header-list=host&q-url-param-list=' + (listPrefix ? 'prefix' : '') + '&q-signature=' + sig;
   let KEY = null, IDX = null, DATA = null, ME = null;
+  let epochChanged = false;
+  const epochOf = value => String(value && value.dataEpoch || '');
+  const clearedMessage = '数据已清理，请刷新页面后再操作。';
+  function requireCurrentEpoch() {
+    if (epochChanged || (DATA && epochOf(DATA.app) !== epochOf(IDX))) {
+      epochChanged = true; BACKEND.newData = true;
+      say(clearedMessage, true, [['刷新页面', () => location.reload(), true]]);
+      if (window.__app && window.__app.syncBadge) window.__app.syncBadge();
+      throw Object.assign(new Error(clearedMessage), { status: 409 });
+    }
+  }
+  function eventsPrefix() {
+    const epoch = epochOf(IDX);
+    const expected = P + 'ev/' + (epoch ? epoch + '/' : '');
+    if ((epoch && !/^[A-Za-z0-9_-]{1,100}$/.test(epoch)) || (IDX.eventsPrefix && IDX.eventsPrefix !== expected)) throw new Error('云上数据范围不正确，请刷新页面。');
+    return IDX.eventsPrefix || expected;
+  }
   const etags = new Map(), objs = new Map(), mine = new Set();
   let base = null; // 快照里的标注时间、修改记录编号（用来判断云上的条目是不是已经收进库了）
 
@@ -2089,7 +2108,14 @@ renderAll();syncBadge();
   async function gunzip(bytes) { const s = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')); return new Uint8Array(await new Response(s).arrayBuffer()); }
   async function getBin(u, aad) { const r = await fetch(u, { cache: 'no-store' }); if (r.status !== 200) return { status: r.status }; return { status: 200, bytes: await unseal(await r.arrayBuffer(), aad), etag: String(r.headers.get('ETag') || '').replace(/"/g, '') }; }
   async function getJson(u, aad) { const r = await getBin(u, aad); if (r.status === 200) r.data = JSON.parse(td.decode(r.bytes)); return r; }
-  async function loadIndex() { const r = await getJson(url(P + 'index.bin', L.t, L.sig), P + 'index.bin'); if (r.status === 200) IDX = r.data; return r.status; }
+  async function loadIndex() {
+    const r = await getJson(url(P + 'index.bin', L.t, L.sig), P + 'index.bin');
+    if (r.status === 200) {
+      IDX = r.data;
+      if (DATA && epochOf(DATA.app) !== epochOf(IDX)) { try { requireCurrentEpoch(); } catch { /* 提示刷新并阻止旧页面保存。 */ } }
+    }
+    return r.status;
+  }
 
   // ---------- 登录：统一登录（和质检中心同一套），在浏览器里向登录网关复核身份 ----------
   const WHO_KEY = 'rq:who:' + (L ? L.id : '');
@@ -2151,10 +2177,12 @@ renderAll();syncBadge();
     for (const e of (obj && obj.hist || []).filter(e => e && e.eid && e.ui).sort((a, b) => a.ts - b.ts)) if (Number(e.ts) > t) { ui = Object.assign({}, ui, e.ui); t = Number(e.ts); }
     return ui;
   }
-  const objName = key => { const n = key.slice((P + 'ev/').length).replace(/\.bin$/, ''); return /^c\d+$/.test(n) || n === 'sent' || n === 'ui' ? n : ''; };
+  const objName = key => { const prefix = eventsPrefix(); if (!key.startsWith(prefix)) return ''; const n = key.slice(prefix.length).replace(/\.bin$/, ''); return /^c\d+$/.test(n) || n === 'sent' || n === 'ui' ? n : ''; };
   async function listChanged() {
-    const r = await fetch(url('', IDX.get.t, IDX.get.list, P + 'ev/'), { cache: 'no-store' });
+    requireCurrentEpoch();
+    const r = await fetch(url('', IDX.get.t, IDX.get.list, eventsPrefix()), { cache: 'no-store' });
     if (r.status === 403) { await loadIndex(); return []; }
+    requireCurrentEpoch();
     if (r.status !== 200) throw new Error('列云上改动没成功（' + r.status + '）');
     const xml = await r.text();
     const items = [...xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)].map(m => ({ key: unxml(xtag(m[1], 'Key')), etag: unxml(xtag(m[1], 'ETag')).replace(/"/g, '') }));
@@ -2174,7 +2202,8 @@ renderAll();syncBadge();
   }
   // 读-改-写一个对象：先取云上最新的，追加这一条，再加密写回（同一张单两个人几乎同时保存，后保存的为准）
   async function appendEntry(name, entry, guard) {
-    const k = P + 'ev/' + name + '.bin';
+    requireCurrentEpoch();
+    const k = eventsPrefix() + name + '.bin';
     const gsig = name === 'sent' ? IDX.get.sent : name === 'ui' ? IDX.get.ui : IDX.get.ev[name];
     const psig = () => name === 'sent' ? IDX.put.sent : name === 'ui' ? IDX.put.ui : IDX.put.ev[name];
     if (!gsig || !psig()) throw Object.assign(new Error('这张单不在云上的这一份里，刷新页面再试'), { status: 409 });
@@ -2188,7 +2217,7 @@ renderAll();syncBadge();
     }
     obj.hist.push(entry); if (obj.hist.length > CFG.histMax) obj.hist = obj.hist.slice(-CFG.histMax);
     const body = await seal(te.encode(JSON.stringify(obj)), k);
-    const put = () => fetch(url(k, IDX.put.t, psig()), { method: 'PUT', body, headers: { 'Content-Type': 'application/octet-stream' } });
+    const put = () => { requireCurrentEpoch(); return fetch(url(k, IDX.put.t, psig()), { method: 'PUT', body, headers: { 'Content-Type': 'application/octet-stream' } }); };
     let res = await put();
     if (res.status === 403) { await loadIndex(); res = await put(); }
     if (res.status !== 200) throw new Error('写回云上没成功（' + res.status + '）');
@@ -2203,6 +2232,7 @@ renderAll();syncBadge();
     async post(u, body) {
       const now = Date.now(), who = { by: ME.name, email: ME.email };
       try {
+        requireCurrentEpoch();
         if (u === '/api/labels') {
           for (const it of body.items || []) {
             const e = Object.assign({ eid: rid(), ts: now, text: it.audit || '' }, who);
@@ -2251,6 +2281,7 @@ renderAll();syncBadge();
     catch { say('云上的数据解不开，请找负责人要新链接。', true); return; }
     if (d.status !== 200) { say('云上的数据读不出来（' + d.status + '），稍后刷新再试。', true, [['刷新', () => location.reload(), true]]); return; }
     DATA = JSON.parse(td.decode(await gunzip(d.bytes)));
+    try { requireCurrentEpoch(); eventsPrefix(); } catch (e) { say(e.message, true, [['刷新页面', () => location.reload(), true]]); return; }
     const gw = CFG.gateway || (DATA.app || {}).gateway || {};
     let who = savedWho();
     if (!who) who = await login(gw);
@@ -2262,6 +2293,7 @@ renderAll();syncBadge();
     say('正在拉同事的改动……');
     base = baseInfo(DATA);
     try { await listChanged(); } catch { /* 拉不到就先用快照，页面会再试 */ }
+    try { requireCurrentEpoch(); } catch { return; }
     for (const n of objs.keys()) {
       if (n === 'sent') DATA.state.sent = effectiveSent();
       else if (n === 'ui') DATA.state.ui = effectiveUi();
