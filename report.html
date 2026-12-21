@@ -348,7 +348,6 @@ html:has(#detail[open]){overflow:hidden}
     <label>分配给<select id="fAsg"></select></label>
     <button type="button" id="reset">重置筛选</button>
   </div>
-  <div id="assignBox"></div>
   <p class="muted small space" id="filterStatus" role="status" aria-live="polite"></p>
   <div class="bulkbar" id="bulkBar"></div>
   <div class="overflow space"><table class="list"><thead><tr><th class="selcol"><input type="checkbox" id="selAll" aria-label="全选本页没标的"></th><th>举报／被举报用户</th><th>处理客服</th><th>举报原文</th><th>客服处理</th><th id="thAi">AI 建议</th><th>分配给</th><th>标注</th><th>操作</th></tr></thead><tbody id="caseBody"></tbody></table></div>
@@ -367,9 +366,20 @@ html:has(#detail[open]){overflow:hidden}
 <div class="grid2"><section class="panel" id="resultPanel"></section><section class="panel" id="historyPanel"></section></div>
 </div>
 <div class="view" id="vSamp" hidden>
+<div class="form-row"><span class="segw" id="sampTabs" role="group" aria-label="抽检与分配"></span></div>
+<div id="assignmentModule">
+<section class="panel" id="assignmentPanel">
+<div id="assignmentScope"></div>
+<div id="assignBox"></div>
+<div class="space" id="assignmentPreview"></div>
+<div class="space" id="assignmentProgress"></div>
+</section>
+</div>
+<div id="samplingModule" hidden>
 <section class="panel" id="sampPanel"></section>
 <section class="panel" id="sampPreview"></section>
 <section class="panel" id="sampLogPanel"></section>
+</div>
 </div>
 <div class="view" id="vAdmin" hidden>
 <section class="panel" id="adminPanel"></section>
@@ -735,7 +745,7 @@ const K_PROB={'偏轻':'处罚偏轻','偏重':'处罚偏重','该提二审':'�
 const START=DATA.start||{batch:(DATA.batches[0]||{}).key,lastBatch:{}};
 const hashBatch=(()=>{const m=/[#&]b=([^&]+)/.exec(String((typeof location!=='undefined'&&location.hash)||''));const k=m?decodeURIComponent(m[1]):'';return DATA.batches.some(b=>b.key===k)?k:'';})();
 const S={batch:hashBatch||START.batch,view:'work',me:ME.name,f:{q:'',kind:'',layer:'',act:'',st:'',team:'',h:'',asg:''},page:1,size:25,cur:null,labels:{},audit:{},draft:{},assign:{},extraCats:(UI0.extraCats||[]).slice(),extraK:(UI0.extraK||[]).slice(),extraA:(UI0.extraA||[]).slice(),ctxQ:{},ctxMode:{},
-  preOn:Object.assign({ershen:true,star:true,qiwei:true,quotes:true,threshold:true,kqstar:true,aiafter:true},UI0.preOn||{}),asg:{who:[],per:'',order:'seq'},lastMsg:'',sent:Object.assign({},ST0.sent||{}),fbTeam:'审核组',qc:{team:'',sort:'n',all:false},teamName:Object.assign({'审核组':'审核组','第二组':'第二组','其他':'其他'},UI0.teamName||{}),
+  preOn:Object.assign({ershen:true,star:true,qiwei:true,quotes:true,threshold:true,kqstar:true,aiafter:true},UI0.preOn||{}),asg:{who:[],per:'',order:'seq',mode:'each',product:'all',batches:{},busy:false},lastMsg:'',sampTab:'assign',sent:Object.assign({},ST0.sent||{}),fbTeam:'审核组',qc:{team:'',sort:'n',all:false},teamName:Object.assign({'审核组':'审核组','第二组':'第二组','其他':'其他'},UI0.teamName||{}),
   lastBatch:Object.assign({},START.lastBatch||{}),sel:new Set(),undo:null,bulkMsg:'',bulkAt:0,
   /* 抽检设置：改了先进草稿，保存才生效（存进库，开新一批按它抽） */
   samp:ST0.samp||{mode:'each',all:{lo:5,hi:7},dr:{lo:5,hi:7},bb:{lo:5,hi:7},cap:700,mix:{dr:6,bb:4},drMix:{diff:1,same:1},bbMix:{speech:6,nick:2,avatar:2},left:'keep',minPer:5},sampDraft:null,sampMsg:'',sampErr:'',pendingGo:null,
@@ -812,10 +822,12 @@ const isLead=()=>!!ME.admin;
 const lockedBy=c=>{const w=S.assign[c.id]||'';return !isLead()&&w&&w!==S.me?w:'';};
 const tn=t=>S.teamName[t]||t;
 // 新批次按当前名册；已经抽过的批次按抽样时记录的名单，改名、挪人不重写历史范围。
-const sampleTeam=g=>(DATA.samplingTeams||{})[g]||'';
+const sampleTeams=g=>{const v=(DATA.samplingTeams||{})[g];return [...new Set((Array.isArray(v)?v:[v]).filter(k=>typeof k==='string'&&k))];};
+const sampleTeam=g=>sampleTeams(g)[0]||'';
+const sampleMembers=(g,roster=ROSTER)=>[...new Set(sampleTeams(g).flatMap(k=>(roster[k]||[]).map(m=>m.h)))];
 const scopedProducts=()=>Object.keys(PNAME).filter(sampleTeam);
-const teamScope=g=>{const t=sampleTeam(g);return t?tn(t)+' · '+(ROSTER[t]||[]).length+' 人':'全部处理人';};
-const teamSource=g=>['抽检范围','设置与口径 → 团队名册',sampleTeam(g)?'只抽该团队成员处理的举报，保存名册后下次抽样生效':'不限制处理团队',[tag(teamScope(g),sampleTeam(g)&&!(ROSTER[sampleTeam(g)]||[]).length?'warn':'normal')]];
+const teamScope=g=>sampleTeam(g)?sampleTeams(g).map(tn).join(' + ')+' · '+sampleMembers(g).length+' 人':'全部处理人';
+const teamSource=g=>['抽检范围','设置与口径 → 团队名册',sampleTeam(g)?'只抽所列团队成员处理的举报，保存名册后下次抽样生效':'不限制处理团队',[tag(teamScope(g),sampleTeams(g).some(k=>!(ROSTER[k]||[]).length)?'warn':'normal')]];
 const batchScope=b=>b.sampling&&Array.isArray(b.sampling.roster)&&b.sampling.team?b.sampling:null;
 function status(c){const l=S.labels[c.id];if(!l)return 'todo';return l.cat==='待定'?'undecided':'done';}
 const ST={todo:['未标',''],undecided:['待定','warn'],done:['已标','normal']};
@@ -895,6 +907,11 @@ function renderHero(){
   $('privacy').textContent='内部数据：玩家号码、聊天原文和处理结果只在质检里用，别外传。';
   const ae=$('analysisExportBtn');if(ae){ae.hidden=!isLead();ae.disabled=CLOUD||!b.periodId;ae.title=CLOUD?pcOnly('导出整批分析数据'):'';}
   $('exportBtn').hidden=!isLead();
+  renderSharedScope();
+}
+function renderSharedScope(){
+  const shared=S.view==='samp';$('prodSeg').hidden=shared;$('batchSeg').hidden=shared;
+  if(shared){$('title').textContent='无尽冬日 · 奔奔王国';$('scope').textContent=S.sampTab==='sampling'?'每周抽检设置':'两个产品统一分配';}
 }
 function renderWeeklyGuide(){
   const box=$('weeklyGuide');if(!box)return;clear(box);
@@ -903,7 +920,7 @@ function renderWeeklyGuide(){
     ['打开每周入口','双击「每周抽检.cmd」，进入「本周抽检」进度页。分别选择冬日的客服处理日期、奔奔的举报上报日期。冬日必须选原始 CSV；奔奔可选查询 CSV，不选时从专用 GM 窗口只读查询完整列表。'],
     ['开始处理','点「开始本周处理」。两份来源核齐后一起清洗、筛团队并抽样；默认两产品合计 700 条，冬日 420、奔奔 280。需要 GM 登录时，在弹出的专用窗口登录一次，后续会自动接着处理。'],
     ['核对进度','在「本周抽检」查看阶段、数量和待核对统计。入选后按固定举报 ID 补证据，证据不完整的保留实际状态。完成后点「打开质检平台」，在左上角分别核对两产品的新一期。'],
-    ['分配给同事','负责人在「质检明细」选择同事，填写条数或点「平均分完」，再点「分配」。同事登录「工作台」，点「开始标注」；已分给别人的记录只能查看。'],
+    ['分配给同事','负责人进入「抽检与分配 → 标注分配」，核对两产品期次，选择同事，点「平均分完」或填写每人条数。核对各人分到的两产品数量后点「分配」。只分未分配的未标样本；同事登录「工作台」，点「开始标注」。'],
     ['逐条标注','先看举报原文、客服实际处理和证据，再明确选「应处理为」或「待定」。冬日分别判断客服与 AI，奔奔只判断客服。需要说明时点「补充原因」，保存成功后再到下一条；已保存的仍可重新打开修改。'],
     ['导出分析','负责人回到本机平台，在对应产品、对应期次的「质检明细」点「导出整批分析数据」。导出包含整批样本、证据、抽样和标注，不受当前筛选影响；冬日、奔奔分别导出。']
   ];
@@ -1051,31 +1068,91 @@ function markNormal(ids){const done=[],prev={};let skip=0;
 function undoNormal(){const u=S.undo;if(!u)return;u.ids.forEach(id=>{delete S.labels[id];S.assign[id]=u.prev[id].assign;S.audit[id].push({at:now(),by:S.me,text:'撤销标记正常'});});
   persist('/api/labels',{items:u.ids.map(id=>({id,label:null,assign:S.assign[id]||'',audit:'撤销标记正常'}))});
   S.undo=null;S.bulkAt=Date.now();S.bulkMsg='已撤销 '+u.ids.length+' 条';afterLabels();}
-function renderAssign(){
-  const box=clear($('assignBox'));box.className='';if(!isLead())return;
-  const rows=filtered();const un=rows.filter(c=>!S.assign[c.id]);
-  box.className='assign';
-  box.append(h('b',null,'分配'),mk('新增',false),h('span',null,'当前筛选 '+rows.length+' 条，未分配 '+un.length+' 条，分给'));
-  REVIEWERS.forEach(r=>box.append(h('button',{type:'button',class:S.asg.who.includes(r)?'on':'',onclick:()=>{const i=S.asg.who.indexOf(r);if(i>=0)S.asg.who.splice(i,1);else S.asg.who.push(r);renderAssign();}},r+'（待标 '+batchCases().filter(c=>S.assign[c.id]===r&&status(c)==='todo').length+'）')));
-  const per=h('input',{type:'number',min:1,id:'asgPer',placeholder:'条数',value:S.asg.per});per.addEventListener('input',e=>{S.asg.per=e.target.value;});
-  box.append(h('span',null,'每人'),per,h('span',null,'条'),h('button',{type:'button',id:'asgAvg',onclick:()=>{if(!S.asg.who.length){asgMsg('先选同事');return;}S.asg.per=String(Math.ceil(un.length/S.asg.who.length)||'');renderAssign();}},'平均分完'));
-  const ord=h('span',{class:'segw'});[['seq','按序号'],['rand','随机']].forEach(([k,t])=>ord.append(h('button',{type:'button',class:S.asg.order===k?'on':'',onclick:()=>{S.asg.order=k;renderAssign();}},t)));
-  box.append(ord,h('button',{type:'button',class:'primary',id:'asgGo',onclick:doAssign},'分配'),h('button',{type:'button',id:'asgUndo',onclick:()=>{const list=filtered().filter(c=>S.assign[c.id]&&status(c)==='todo');list.forEach(c=>{S.assign[c.id]='';S.audit[c.id].push({at:now(),by:S.me,text:'撤回分配'});});if(list.length)persist('/api/assign',{items:list.map(c=>({id:c.id,who:'',audit:'撤回分配'}))});S.lastMsg='已撤回 '+list.length+' 条未标的分配（已标的不动）';afterAssign();}},'撤回当前筛选的分配'),h('span',{class:'asg-msg',id:'asgMsg'},S.lastMsg||''));
-  S.lastMsg='';
+/* 分配独立于质检明细的产品、期次和筛选；默认合并两个产品各自的本期。 */
+function assignmentBatch(g){
+  const list=DATA.batches.filter(b=>prodOf(b.key)===g);
+  const b=list.find(b=>b.key===S.asg.batches[g])||list.find(b=>b.current&&!b.empty)||list.find(b=>!b.empty)||list[0];
+  if(b)S.asg.batches[g]=b.key;return b;
 }
-function asgMsg(t){const m=$('asgMsg');if(m)m.textContent=t;}
+function assignmentRows(){
+  const keys=Object.keys(PNAME).filter(g=>S.asg.product==='all'||S.asg.product===g).map(g=>(assignmentBatch(g)||{}).key).filter(Boolean);
+  return DATA.cases.filter(c=>keys.includes(c.p));
+}
+function assignmentPlan(){
+  const who=[...new Set(S.asg.who.filter(r=>REVIEWERS.includes(r)))],pool=assignmentRows().filter(c=>!S.assign[c.id]&&status(c)==='todo');
+  const by=who.map(who=>({who,dr:0,bb:0,total:0})),items=[];
+  const per=Number(S.asg.per),avg=S.asg.mode==='avg',valid=avg||(Number.isSafeInteger(per)&&per>0);
+  const total=who.length&&valid?Math.min(pool.length,avg?pool.length:per*who.length):0;
+  const quotas=splitParts(total,Object.keys(PNAME).map(g=>[g,pool.filter(c=>prodOf(c.p)===g).length]));
+  let cursor=0;
+  for(const g of Object.keys(PNAME)){
+    const list=pool.filter(c=>prodOf(c.p)===g).sort((a,b)=>(+a.seq||0)-(+b.seq||0)||String(a.id).localeCompare(String(b.id),undefined,{numeric:true}));
+    if(S.asg.order==='rand')for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]];}
+    for(const c of list.slice(0,quotas[g])){
+      let attempts=0;while(attempts<who.length&&!avg&&by[cursor%who.length].total>=per){cursor++;attempts++;}
+      if(!who.length||attempts===who.length)break;
+      const row=by[cursor%who.length];row[g]++;row.total++;cursor++;
+      items.push({id:c.id,who:row.who,audit:'分配给 '+row.who});
+    }
+  }
+  return {items,pool,total:items.length,by,remaining:pool.length-items.length};
+}
+function assignmentChange(fn){if(S.asg.busy)return;fn();S.lastMsg='';S.asg.error=false;renderAssign();}
+function renderAssign(){
+  const box=clear($('assignBox')),scope=clear($('assignmentScope')),progress=clear($('assignmentProgress'));
+  box.className='';clear($('assignmentPreview'));if(!isLead())return;
+  const rows=assignmentRows(),plan=assignmentPlan(),busy=S.asg.busy;
+  scope.append(h('div',{class:'panel-head'},h('h2',null,'标注分配'),tag('可分配 '+fmt(plan.pool.length)+' 条')));
+  const products=h('span',{class:'segw',id:'asgProducts'});
+  [['all','两个产品'],...Object.entries(PNAME)].forEach(([g,t])=>products.append(h('button',{type:'button',id:'asgProduct-'+g,class:S.asg.product===g?'on':'',disabled:busy,onclick:()=>assignmentChange(()=>{S.asg.product=g;})},t)));
+  scope.append(h('div',{class:'form-row'},h('span',null,'分配范围'),products));
+  const body=h('tbody');
+  Object.keys(PNAME).filter(g=>S.asg.product==='all'||S.asg.product===g).forEach(g=>{
+    const b=assignmentBatch(g),cs=rows.filter(c=>prodOf(c.p)===g),p=progressOf(cs),sel=h('select',{id:'asgBatch-'+g,'aria-label':PNAME[g]+'分配期次',disabled:busy});
+    DATA.batches.filter(x=>prodOf(x.key)===g).forEach(x=>sel.append(h('option',{value:x.key},x.name+(x.current?'（本期）':''))));
+    sel.value=b?b.key:'';sel.addEventListener('change',e=>assignmentChange(()=>{S.asg.batches[g]=e.target.value;}));
+    body.append(h('tr',null,h('td',null,h('b',null,PNAME[g])),h('td',null,sel),h('td',{class:'num'},fmt(p.all)),h('td',{class:'num'},fmt(p.todo)),h('td',{class:'num'},fmt(p.undecided)),h('td',{class:'num'},fmt(p.done)),h('td',{class:'num'},h('b',null,fmt(cs.filter(c=>!S.assign[c.id]&&status(c)==='todo').length)))));
+  });
+  const q=progressOf(rows);body.append(h('tr',null,h('th',null,'合计'),h('td',null,''),[q.all,q.todo,q.undecided,q.done,plan.pool.length].map(n=>h('th',{class:'num'},fmt(n)))));
+  scope.append(h('div',{class:'overflow'},h('table',null,h('thead',null,h('tr',null,['产品','期次','样本','未标','待定','已标','可分配'].map((t,i)=>h('th',{class:i>1?'num':null},t)))),body)));
+  box.className='assign';box.append(h('b',null,'分给'));
+  REVIEWERS.forEach(r=>box.append(h('button',{type:'button',class:S.asg.who.includes(r)?'on':'',disabled:busy,onclick:()=>assignmentChange(()=>{const i=S.asg.who.indexOf(r);if(i>=0)S.asg.who.splice(i,1);else S.asg.who.push(r);})},r+'（待标 '+rows.filter(c=>S.assign[c.id]===r&&status(c)==='todo').length+'）')));
+  const per=h('input',{type:'number',min:1,step:1,id:'asgPer','aria-label':'每人分配条数',placeholder:S.asg.mode==='avg'?'平均分完':'条数',value:S.asg.per,disabled:busy});
+  per.addEventListener('input',e=>{if(S.asg.busy)return;S.asg.per=e.target.value;S.asg.mode='each';S.lastMsg='';asgMsg('');renderAssignmentPreview();});
+  box.append(h('span',null,'每人'),per,h('span',null,'条'),h('button',{type:'button',id:'asgAvg',class:S.asg.mode==='avg'?'on':'',disabled:busy,onclick:()=>{if(!S.asg.who.length){asgMsg('先选同事');return;}assignmentChange(()=>{S.asg.mode='avg';S.asg.per='';});}},'平均分完'));
+  const ord=h('span',{class:'segw'});[['seq','按序号'],['rand','随机']].forEach(([k,t])=>ord.append(h('button',{type:'button',class:S.asg.order===k?'on':'',disabled:busy,onclick:()=>assignmentChange(()=>{S.asg.order=k;})},t)));
+  box.append(ord,h('button',{type:'button',class:'primary',id:'asgGo',disabled:busy||!plan.pool.length||!REVIEWERS.length,onclick:doAssign},busy?'正在保存…':'分配'),h('button',{type:'button',id:'asgUndo',disabled:busy||!rows.some(c=>S.assign[c.id]&&status(c)==='todo'),onclick:undoAssignments},'撤回所选期次未标分配'),h('span',{class:S.asg.error?'samp-err':'asg-msg',id:'asgMsg',role:'status'},S.lastMsg));
+  renderAssignmentPreview();
+  const names=[...new Set(REVIEWERS.concat(rows.map(c=>S.assign[c.id]).filter(Boolean)))],tb=h('tbody');
+  names.forEach(who=>{const list=rows.filter(c=>S.assign[c.id]===who),n=progressOf(list);tb.append(h('tr',null,h('td',null,who),h('td',{class:'num'},fmt(list.filter(c=>prodOf(c.p)==='dr').length)),h('td',{class:'num'},fmt(list.filter(c=>prodOf(c.p)==='bb').length)),[n.all,n.todo,n.undecided,n.done].map(v=>h('td',{class:'num'},fmt(v)))));});
+  progress.append(h('h3',null,'当前分配进度'),h('div',{class:'overflow'},h('table',{id:'assignmentTeam'},h('thead',null,h('tr',null,['同事','无尽冬日','奔奔王国','合计','未标','待定','已标'].map((t,i)=>h('th',{class:i?'num':null},t)))),tb)));
+}
+function renderAssignmentPreview(){
+  const p=clear($('assignmentPreview'));if(!isLead())return;const plan=assignmentPlan();
+  if(!plan.by.length){p.append(h('p',{class:'muted'},'选择同事后可预览分配数量'));return;}
+  p.append(h('div',{class:'panel-head'},h('h3',null,'本次分配预览'),h('span',null,'将分配 '+fmt(plan.total)+' 条 · 剩余可分配 '+fmt(plan.remaining)+' 条')),
+    h('div',{class:'overflow'},h('table',null,h('thead',null,h('tr',null,['同事','无尽冬日','奔奔王国','合计'].map((t,i)=>h('th',{class:i?'num':null},t)))),h('tbody',null,plan.by.map(r=>h('tr',null,h('td',null,r.who),[r.dr,r.bb,r.total].map(n=>h('td',{class:'num'},fmt(n)))))))));
+}
+function asgMsg(t,error=false){S.lastMsg=t;S.asg.error=error;const m=$('asgMsg');if(m){m.textContent=t;m.className=error?'samp-err':'asg-msg';}}
 function afterAssign(){renderDesk();renderStats();renderRecords();renderAssign();}
+function saveAssignments(items,message){
+  S.asg.busy=true;S.asg.error=false;S.lastMsg='正在保存…';renderAssign();
+  persist('/api/assign',{items},j=>{
+    const at=j.at||now();items.forEach(it=>{S.assign[it.id]=it.who;S.audit[it.id].push({at,by:S.me,text:it.audit});});
+    S.asg.busy=false;S.lastMsg=message;afterAssign();
+  },(err,terminal)=>{if(terminal){S.asg.busy=false;S.asg.error=true;S.lastMsg='分配未完成：'+err;renderAssign();}else asgMsg('尚未保存成功，正在等待重试：'+err,true);});
+}
 function doAssign(){
-  const who=S.asg.who.filter(r=>REVIEWERS.includes(r));const per=parseInt(S.asg.per,10);
-  if(!who.length){asgMsg('先选同事');return;}if(!(per>0)){asgMsg('填每人几条');return;}
-  let pool=filtered().filter(c=>!S.assign[c.id]);
-  if(S.asg.order==='rand'){pool=pool.slice();for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}}
-  const got={};let i=0;
-  const items=[];
-  for(const r of who){got[r]=0;for(let k=0;k<per&&i<pool.length;k++,i++){S.assign[pool[i].id]=r;S.audit[pool[i].id].push({at:now(),by:S.me,text:'分配给 '+r});items.push({id:pool[i].id,who:r,audit:'分配给 '+r});got[r]++;}}
-  if(items.length)persist('/api/assign',{items});
-  S.lastMsg='已分配：'+who.map(r=>r+' '+got[r]+' 条').join('、')+(i<pool.length?'；还剩 '+(pool.length-i)+' 条未分配':'');
-  afterAssign();
+  if(!isLead()||S.asg.busy)return;
+  const plan=assignmentPlan();if(!plan.by.length){asgMsg('先选同事');return;}
+  if(S.asg.mode!=='avg'&&!(Number.isSafeInteger(Number(S.asg.per))&&Number(S.asg.per)>0)){asgMsg('填每人几条，须为正整数');return;}
+  if(!plan.total){asgMsg('所选期次没有可分配的未标样本');return;}
+  saveAssignments(plan.items,'已分配 '+fmt(plan.total)+' 条：'+plan.by.map(r=>r.who+' '+r.total+' 条').join('、')+'；剩余可分配 '+fmt(plan.remaining)+' 条');
+}
+function undoAssignments(){
+  if(!isLead()||S.asg.busy)return;const list=assignmentRows().filter(c=>S.assign[c.id]&&status(c)==='todo');
+  if(!list.length){asgMsg('没有可撤回的未标分配');return;}
+  saveAssignments(list.map(c=>({id:c.id,who:'',audit:'撤回分配'})),'已撤回 '+fmt(list.length)+' 条未标分配');
 }
 
 /* ---------- 标注结果 / 历史 ---------- */
@@ -1205,7 +1282,7 @@ function newBatchModule(g){
   const keys=bb?KIND_KEYS:['diff','same'],mix=bb?S.samp.bbMix:S.samp.drMix,goal=plan[g].q;
   const targets=splitParts(goal,keys.map(k=>[k,mix[k]]));
   const planTxt=packaged?'按样本包内的清单和抽样规则导入':(sampleTeam(g)?'仅抽 '+teamScope(g)+' · ':'')+'目标 '+fmt(goal)+' 条：'+keys.map(k=>POOLN[k]+' '+fmt(targets[k])).join(' · ')+(S.samp.minPer?' · 每个客服至少 '+S.samp.minPer+' 条':'');
-  b1.append(h('div',{class:'form-row',id:'newBatchRow'},h('span',null,'来源'),h('select',null,h('option',null,packaged?'Codex 标注样本包':(bb?'奔奔 GM 举报后台导出 CSV（每期）':'GM 举报后台导出 CSV（每期）'))),h('span',null,planTxt),packaged?null:h('button',{type:'button',onclick:()=>showView('samp')},'改抽检设置'),h('span',null,'抽样方式'),tag(packaged?'沿用样本包':(bb?'按类型随机抽':'按方向或动作、充值档分层')),
+  b1.append(h('div',{class:'form-row',id:'newBatchRow'},h('span',null,'来源'),h('select',null,h('option',null,packaged?'Codex 标注样本包':(bb?'奔奔 GM 举报后台导出 CSV（每期）':'GM 举报后台导出 CSV（每期）'))),h('span',null,planTxt),packaged?null:h('button',{type:'button',onclick:openSampling},'改抽检设置'),h('span',null,'抽样方式'),tag(packaged?'沿用样本包':(bb?'按类型随机抽':'按方向或动作、充值档分层')),
     h('button',{type:'button',class:'primary',id:'nbStart',disabled:!NB.file||NB.busy,onclick:()=>startUpload(g)},NB.busy?'正在导入…':'开始')));
   const file=h('input',{type:'file',id:'nbFile',accept:bb?'.csv,text/csv':'.csv,.json,text/csv,application/json'});file.addEventListener('change',e=>{const f=((e.target||{}).files||[])[0];if(f){NB.file=f;NB.err='';NB.dup='';renderAdmin();}});
   const drop=h('label',{class:'drop'+(NB.file?' on':''),id:'nbDrop'},file,NB.file?'已选：'+NB.file.name+' · '+((NB.file.size||0)/1048576).toFixed(1)+' MB（换一份就再拖进来）':(bb?'把原始导出文件拖到这里，或点这里选文件，不用自己清洗':'把原始 CSV 或 Codex 标注样本包拖到这里，或点这里选文件'));
@@ -1282,7 +1359,7 @@ function rdTake(d,x){let ent=null;Object.keys(d.roster).forEach(t=>{const i=(d.r
 function rdMove(d,x,to){const ent=rdTake(d,x);(d.roster[to]=d.roster[to]||[]).push(ent);}
 function rdAddTeam(d,name){name=String(name||'').trim();if(!name){S.rdMsg='先写团队名';return;}if(rdTeams(d).some(t=>(d.names[t]||t)===name)){S.rdMsg='已经有「'+name+'」了';return;}
   const k='T'+Date.now().toString(36)+Math.floor(Math.random()*90+10);const r={};rdTeams(d).filter(t=>t!=='其他').forEach(t=>{r[t]=d.roster[t];});r[k]=[];r['其他']=d.roster['其他']||[];d.roster=r;d.names[k]=name;S.rdMsg='';}
-function rdDelTeam(d,t){if(t==='其他'||scopedProducts().some(g=>sampleTeam(g)===t))return;const before=cloneR(d),name=d.names[t]||t,n=(d.roster[t]||[]).length;d.roster['其他']=(d.roster['其他']||[]).concat(d.roster[t]||[]);delete d.roster[t];delete d.names[t];
+function rdDelTeam(d,t){if(t==='其他'||scopedProducts().some(g=>sampleTeams(g).includes(t)))return;const before=cloneR(d),name=d.names[t]||t,n=(d.roster[t]||[]).length;d.roster['其他']=(d.roster['其他']||[]).concat(d.roster[t]||[]);delete d.roster[t];delete d.names[t];
   clearTimeout(S.rdUndoT);S.rdUndo={before,text:'已删除「'+name+'」'+(n?'，'+n+' 人回到其他':'')};S.rdUndoT=setTimeout(()=>{S.rdUndo=null;rerenderRoster();},10000);}
 function rdAddPerson(d,x){x=String(x||'').trim();if(!x){S.rdMsg='先写处理人名字';return;}if(!rdTeamOf(d)[x]&&!allHandlers().has(x))(d.roster['其他']=d.roster['其他']||[]).push({h:x,n1:0,n2:0});S.rdSel=x;S.rdQ='';S.rdMsg='';}
 function rdEdit(fn){if(!S.rd)S.rd=rosterNow();S.rdMsg='';fn(S.rd);rerenderRoster();}
@@ -1296,11 +1373,11 @@ function applyRoster(r,names){Object.keys(ROSTER).forEach(k=>{delete ROSTER[k];}
   DATA.cases.forEach(c=>{c.team=TEAM_OF[c.h]||'其他';});
   for(const g of scopedProducts()){
     const v=(DATA.vol||{})[g],b=v&&DATA.batches.find(x=>x.key===v.key);
-    if(b)v.n=fullStats(b,(ROSTER[sampleTeam(g)]||[]).map(x=>x.h)).n;
+    if(b)v.n=fullStats(b,sampleMembers(g)).n;
   }
   if(S.fbTeam&&!TEAMS.includes(S.fbTeam))S.fbTeam=TEAMS[0];if(S.f.team&&!TEAMS.includes(S.f.team))S.f.team='';if(S.qc&&S.qc.team&&!TEAMS.includes(S.qc.team))S.qc.team='';}
 function rosterSave(){if(!rosterDirty()){rdReset();rerenderRoster();return;}const d=S.rd,log=rosterDiffs();
-  const empty=scopedProducts().find(g=>!(d.roster[sampleTeam(g)]||[]).length);
+  const empty=scopedProducts().find(g=>sampleTeams(g).some(k=>!(d.roster[k]||[]).length));
   if(empty){S.rdMsg=PNAME[empty]+'的抽检团队至少要保留一人，名册尚未保存';rerenderRoster();return false;}
   applyRoster(d.roster,d.names);rdReset();
   persist('/api/roster',{roster:ROSTER,teamName:Object.fromEntries(TEAMS.map(t=>[t,tn(t)])),log:'团队名册：'+log.join('；')});
@@ -1324,7 +1401,7 @@ function rosterModule(){
       qi.addEventListener('input',e=>{S.rdQ=e.target.value;fill();});
       fill();cell=h('div',{class:'tagline'},edit?qi:null,box);
     }else cell=h('div',{class:'tagline'},mem.length?mem.map(chip):h('span',{class:'muted'},'还没有人，点一个人挪进来'));
-    const bound=scopedProducts().filter(g=>sampleTeam(g)===t);
+    const bound=scopedProducts().filter(g=>sampleTeams(g).includes(t));
     const scope=bound.length?bound.map(g=>tag(PNAME[g],mem.length?'normal':'warn')):scopedProducts().length?'—':(DATA.teamsNote||{})[t]||(d.roster[t]&&!ROSTER[t]?'新加的':'');
     tbR.append(h('tr',null,h('td',null,inp),h('td',null,cell),h('td',{class:'muted small'},scope),
       h('td',null,edit&&t!=='其他'&&!bound.length?h('button',{type:'button',class:'danger-text',onclick:()=>rdEdit(dd=>rdDelTeam(dd,t))},'删除'):null)));
@@ -1409,7 +1486,7 @@ function renderDesk(){
     names.forEach(nm=>{const list=cs.filter(c=>S.assign[c.id]===nm);const q=progressOf(list);
       tb.append(h('tr',null,h('td',null,h('b',null,nm)),h('td',{class:'num'},fmt(q.all)),h('td',{class:'num'},fmt(q.done)),h('td',{class:'num'},q.undecided?tag(String(q.undecided),'warn'):'0'),h('td',{class:'num'},q.todo?h('b',null,fmt(q.todo)):'0'),h('td',{class:'small'},lastAtOf(list,nm)||'—'),h('td',null,q.all?h('button',{type:'button',onclick:()=>jumpList({asg:nm})},'看明细'):null)));});
     const un=cs.filter(c=>!S.assign[c.id]);
-    tb.append(h('tr',null,h('td',{class:'muted'},'没分配'),h('td',{class:'num'},fmt(un.length)),h('td',{class:'num'},fmt(un.filter(c=>status(c)==='done').length)),h('td',{class:'num'},fmt(un.filter(c=>status(c)==='undecided').length)),h('td',{class:'num'},fmt(un.filter(c=>status(c)==='todo').length)),h('td',null,''),h('td',null,un.length?h('button',{type:'button',id:'deskAssign',onclick:()=>jumpList({asg:'none'})},'去分配'):null)));
+    tb.append(h('tr',null,h('td',{class:'muted'},'没分配'),h('td',{class:'num'},fmt(un.length)),h('td',{class:'num'},fmt(un.filter(c=>status(c)==='done').length)),h('td',{class:'num'},fmt(un.filter(c=>status(c)==='undecided').length)),h('td',{class:'num'},fmt(un.filter(c=>status(c)==='todo').length)),h('td',null,''),h('td',null,un.length?h('button',{type:'button',id:'deskAssign',onclick:openAssignment},'去分配'):null)));
     p.append(h('div',{class:'overflow'+(showMine?' space':'')},h('table',{id:'deskTeam'},h('thead',null,h('tr',null,[['同事',''],['分给','num'],['已标','num'],['待定','num'],['未标','num'],['最近一次标',''],['','']].map(([x,cl])=>h('th',{class:cl||null},x)))),tb)));
   }
   const other=DATA.batches.filter(x=>x.key!==S.batch&&!x.empty).map(x=>({x,n:progressOf(mineIn(x.key))})).filter(o=>o.n.todo||o.n.undecided);
@@ -1423,7 +1500,7 @@ function renderDesk(){
 }
 /* ---------- 导航（12-15 夜：一页式改成分页） ---------- */
 const NAV_GROUPS=[['质检工作',['desk','work','fb']],['结果与查询',['board','ai']],['设置',['samp','admin']]];
-const VNAME={desk:'工作台',work:'质检明细',board:'质检看板',fb:'团队反馈',ai:'AI 校准',samp:'抽检设置',admin:'设置与口径'};
+const VNAME={desk:'工作台',work:'质检明细',board:'质检看板',fb:'团队反馈',ai:'AI 校准',samp:'抽检与分配',admin:'设置与口径'};
 const VID={desk:'vDesk',work:'vWork',board:'vBoard',fb:'vFb',ai:'vAi',samp:'vSamp',admin:'vAdmin'};
 function viewOk(k){if(k==='fb')return isLead()&&!isNew();if(k==='ai')return !isBB();if(k==='samp')return isLead();return true;}
 function renderNav(){
@@ -1437,8 +1514,16 @@ function renderNav(){
       nav.append(h('button',{type:'button',class:'tab'+(S.view===k?' on':''),id:'nav-'+k,title:g+(k==='work'?' · 数字是未标':k==='fb'?' · 数字是待反馈的团队':''),onclick:()=>guardLeave(()=>showView(k))},k==='admin'&&!isLead()?'口径':VNAME[k],n?h('i',null,String(n)):null));});});
   Object.keys(VID).forEach(k=>{const el=$(VID[k]);if(el)el.hidden=S.view!==k;});
   const pt=$('pageTitle');if(pt)pt.textContent=S.view==='admin'&&!isLead()?'口径':VNAME[S.view];
+  renderSharedScope();
 }
-function showView(k){S.view=k;renderNav();if(k==='samp')renderSamp();if(typeof window!=='undefined'&&window.scrollTo)window.scrollTo(0,0);}
+function showView(k){S.view=k;renderHero();renderNav();if(k==='samp')renderSamp();if(typeof window!=='undefined'&&window.scrollTo)window.scrollTo(0,0);}
+function setSampTab(k){
+  if(!isLead()||!['assign','sampling'].includes(k))return;
+  const go=()=>{S.sampTab=k;renderSamp();renderNav();};
+  if(S.sampTab==='sampling'&&k!=='sampling'&&sampDirty()){openConfirm(go,'samp');return;}go();
+}
+function openAssignment(){if(!isLead())return;guardLeave(()=>{S.sampTab='assign';showView('samp');});}
+function openSampling(){if(!isLead())return;guardLeave(()=>{S.sampTab='sampling';showView('samp');});}
 /* 抽检设置有没保存的改动时，离开这页先问“确定修改？”（保存 / 不保存 / 继续改） */
 /* 名册改了没保存，离开设置页也一样先问（同一个框，保存 / 不保存 / 继续改） */
 function guardLeave(go){if(S.view==='samp'&&sampDirty()){openConfirm(go,'samp');return;}if(S.view==='admin'&&rosterDirty()){openConfirm(go,'roster');return;}go();}
@@ -1522,6 +1607,8 @@ function nextMonday(){const d=new Date();const k=((8-d.getDay())%7)||7;d.setDate
 function stepper(txt,dec,inc,canDec,canInc,chg,id){return h('span',{class:'stepper'+(chg?' chg':''),id:id},h('button',{type:'button',disabled:!canDec,onclick:dec,'aria-label':'减'},'−'),h('b',null,txt),h('button',{type:'button',disabled:!canInc,onclick:inc,'aria-label':'加'},'+'));}
 function renderSamp(){
   const p=clear($('sampPanel')),pv=clear($('sampPreview')),lg=clear($('sampLogPanel'));if(!isLead())return;
+  const tabs=clear($('sampTabs'));[['assign','标注分配'],['sampling','抽检设置']].forEach(([k,t])=>tabs.append(h('button',{type:'button',id:'sampTab-'+k,class:S.sampTab===k?'on':'',onclick:()=>setSampTab(k)},t)));
+  $('assignmentModule').hidden=S.sampTab!=='assign';$('samplingModule').hidden=S.sampTab!=='sampling';renderAssign();
   const c=S.sampDraft||S.samp,s0=S.samp;const ds=sampDiffs(s0,c);const plan=sampPlan(c);
   p.append(mk('新增：每周抽检在这里设',false,true));
   p.append(h('div',{class:'panel-head'},h('h2',null,'每周抽检'),ds.length?tag('有 '+ds.length+' 处没保存','warn'):tag('已保存','normal')));
@@ -2031,7 +2118,7 @@ document.addEventListener('keydown',e=>{if(!$('detail').open||$('reasonDialog').
   if((e.ctrlKey||e.metaKey)&&String(e.key).toLowerCase()==='z'){if(S.detailUndo&&S.detailUndo.expires>Date.now()){e.preventDefault();undoDetailSave();}return;}
   if(e.ctrlKey||e.metaKey||e.altKey)return;if(/^[1-4]$/.test(e.key)){e.preventDefault();setShould(c,ACTS[Number(e.key)-1]);}else if(e.key==='0'){e.preventDefault();setPending(c);}});
 if(typeof setInterval==='function')setInterval(renderDetailUndo,500);
-window.__app={rosterDiffs,rosterDirty,applyRoster,TEAMS,ROSTER,newVersion,maybeReload,renderDesk,startMine,syncBadge,CLOUD,persist,SYNC,poll,applyChanges,startUpload,NB,markNormal,execShort,S,DATA,renderAll,openDetail,save,current,locate,exportCsv,filtered,status,fbText,doAssign,sampleStats,sampPlan,sampDiffs,switchProd,guardLeave,showView,verdicts,setShould,draftOf,quickCorrect,undoDetailSave,openReasons,setPending,closeReasons,saveReasonSettings,keyEvidenceIndices,cmpCount,gmAwaitingEvidence,fillCmp,fillCtx,fillGm};
+window.__app={rosterDiffs,rosterDirty,applyRoster,TEAMS,ROSTER,newVersion,maybeReload,renderDesk,startMine,syncBadge,CLOUD,persist,SYNC,poll,applyChanges,startUpload,NB,markNormal,execShort,S,DATA,renderAll,openDetail,save,current,locate,exportCsv,filtered,status,fbText,doAssign,assignmentRows,assignmentPlan,renderAssign,setSampTab,openAssignment,sampleStats,sampPlan,sampDiffs,switchProd,guardLeave,showView,verdicts,setShould,draftOf,quickCorrect,undoDetailSave,openReasons,setPending,closeReasons,saveReasonSettings,keyEvidenceIndices,cmpCount,gmAwaitingEvidence,fillCmp,fillCtx,fillGm};
 if(!isLead()){S.f.asg=S.me;S.view='desk';}
 /* 自动刷新回来（换了新版本）：回到刷新前看的期次、页面、筛选、每页条数（2 分钟内有效） */
 try{const k=JSON.parse(sessionStorage.getItem('rq:keep')||'null');sessionStorage.removeItem('rq:keep');
@@ -2041,7 +2128,7 @@ renderAll();syncBadge();
 
 </script>
 <script>
-/* 云上页面 0.3.18 */
+/* 云上页面 0.3.19 */
 // 云上页面的启动：从链接 # 后面拿钥匙 → 统一登录 → 读腾讯云存储里的 index.bin / data.bin（浏览器里解密、解压）→ 叠上同事在云上的改动
 // → 交给同一份 Demo 页面（page.js）。页面上的保存写成加密条目放回云上；每 20 秒列一次目录拉同事的改动。
 // 负责人电脑开着时会把云上的改动收进库；电脑关着也不影响这里看、标。
