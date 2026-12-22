@@ -298,6 +298,9 @@ html:has(#detail[open]){overflow:hidden}
 .annotation-undo{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);max-width:calc(100vw - 32px);display:flex;align-items:center;gap:12px;padding:10px 14px;background:#fff;border:1px solid #b5d8c9;box-shadow:0 6px 30px #102a4329;border-radius:10px;z-index:20;color:var(--green);font-size:13px}
 .annotation-undo button{height:28px}
 .annotation-undo>span{white-space:nowrap}
+.annotation-undo>span{cursor:grab;touch-action:none;user-select:none}
+.annotation-undo.dragging>span{cursor:grabbing}
+.annotation-undo>span:focus-visible{outline:2px solid var(--blue);outline-offset:4px;border-radius:3px}
 .mrow mark.kf{background:var(--green-soft)}
 @media(max-width:1150px){.annotation-save .annotation-fast{order:5}}
 @media(max-width:760px){.annotation-save textarea{min-width:100%}.annotation-save button{flex:1}.annotation-undo{width:max-content;flex-wrap:wrap;justify-content:center}.annotation-undo>span{white-space:normal}.drawer-head,.drawer-body{padding:12px}.annotation-bottom{align-items:flex-start}.annotation-manage .form-row{flex-wrap:wrap}.annotation-section .tagbtn{white-space:normal;height:auto;min-height:28px}}
@@ -336,7 +339,7 @@ html:has(#detail[open]){overflow:hidden}
 <div class="view" id="vWork">
 <div class="stats" id="stats"></div>
 <section class="panel" id="records">
-  <div class="panel-head"><h2>举报明细</h2><div class="pager" style="margin:0"><div><button type="button" class="primary" id="startBtn">开始标注</button><button type="button" id="exportBtn">导出当前筛选（CSV）</button><button type="button" id="analysisExportBtn">导出整批分析数据</button></div></div></div>
+  <div class="panel-head"><h2>举报明细</h2><div class="pager" style="margin:0"><div><button type="button" class="primary" id="startBtn">开始标注</button><button type="button" id="exportBtn">导出当前筛选（Excel）</button><button type="button" id="analysisExportBtn">导出整批（Excel）</button></div></div></div>
   <div class="toolbar">
     <label>搜索举报ID／用户ID／原文<input id="search" type="search" placeholder="输入举报ID、用户ID、原文或客服"></label>
     <div class="fgroup" id="fKindWrap" hidden><span>类型</span><span class="segw" id="fKind"></span></div>
@@ -688,6 +691,334 @@ html:has(#detail[open]){overflow:hidden}
 })(window);
 
 </script>
+<script>
+/* 无第三方依赖的 Excel 导出；同一文件可直接由浏览器和 Node.js 加载。 */
+(function (root) {
+'use strict';
+const MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const CELL_LIMIT = 30000; // 低于 Excel 32767 上限，并避免拆开 UTF-16 代理对。
+const encoder = new TextEncoder();
+const own = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
+const obj = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+const str = value => value == null ? '' : typeof value === 'string' ? value : typeof value === 'object' ? JSON.stringify(value) : String(value);
+const first = (...values) => values.find(value => value !== undefined && value !== null) ?? '';
+const list = value => {
+  if (typeof value === 'string') { try { const parsed = JSON.parse(value); return Array.isArray(parsed) ? parsed : value ? [value] : []; } catch { return value ? [value] : []; } }
+  return Array.isArray(value) ? value : [];
+};
+const joined = value => Array.isArray(value) ? value.map(str).join('、') : str(value);
+const products = { dr: '无尽冬日', bb: '奔奔王国' };
+const kinds = { speech: '言论', nick: '昵称', avatar: '头像' };
+
+function chunks(value, size = CELL_LIMIT) {
+  const text = str(value), parts = [];
+  for (let at = 0; at < text.length;) {
+    let end = Math.min(text.length, at + size);
+    if (end < text.length && /[\uD800-\uDBFF]/.test(text[end - 1]) && /[\uDC00-\uDFFF]/.test(text[end])) end--;
+    parts.push(text.slice(at, end)); at = end;
+  }
+  return parts.length ? parts : [''];
+}
+function xml(value) {
+  // 转义 OOXML 文本控制符；先保护原文中的 _xHHHH_，Excel 打开后仍是原文。
+  let text = str(value).replace(/_x[0-9a-f]{4}_/gi, match => '_x005F_' + match.slice(1));
+  text = text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDFFF]/g, (match, offset, all) => {
+    const code = match.charCodeAt(0);
+    if (code >= 0xD800 && code <= 0xDBFF && offset + 1 < all.length && all.charCodeAt(offset + 1) >= 0xDC00 && all.charCodeAt(offset + 1) <= 0xDFFF) return match;
+    if (code >= 0xDC00 && code <= 0xDFFF && offset > 0 && all.charCodeAt(offset - 1) >= 0xD800 && all.charCodeAt(offset - 1) <= 0xDBFF) return match;
+    return '_x' + code.toString(16).toUpperCase().padStart(4, '0') + '_';
+  });
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;').replace(/\r/g, '&#13;');
+}
+function col(index) { let s = ''; for (let n = index + 1; n; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; }
+function uniqueName(value, used) {
+  const base = (str(value).replace(/[\\/?*\[\]:]/g, '_').replace(/^'+|'+$/g, '') || '工作表').slice(0, 31);
+  let name = base, i = 1;
+  while (used.has(name.toLowerCase())) { const suffix = '_' + (++i); name = base.slice(0, 31 - suffix.length) + suffix; }
+  used.add(name.toLowerCase()); return name;
+}
+function normalizeSheets(input) {
+  if (!Array.isArray(input) || !input.length) throw new Error('没有可导出的工作表');
+  const used = new Set(), output = [], long = [];
+  for (const source of input) {
+    const name = uniqueName(source.name, used);
+    const hasHeader = Array.isArray(source.headers), headers = hasHeader ? source.headers.slice() : [];
+    const sourceRows = hasHeader ? [headers].concat(source.rows || []) : source.rows || [];
+    if (!Array.isArray(sourceRows) || sourceRows.some(row => !Array.isArray(row))) throw new Error('工作表「' + name + '」的表格内容不正确');
+    if (sourceRows.length > 1048576) throw new Error('工作表「' + name + '」超过 Excel 行数上限，请缩小导出范围');
+    const rows = sourceRows.map((row, r) => {
+      if (row.length > 16384) throw new Error('工作表「' + name + '」超过 Excel 列数上限');
+      return row.map((value, c) => {
+        if (typeof value === 'number' && Number.isFinite(value)) return value;
+        if (typeof value === 'boolean') return value;
+        const text = str(value);
+        if (text.length <= CELL_LIMIT) return text;
+        const parts = chunks(text);
+        for (let i = 0; i < parts.length; i++) long.push([name, r + 1, col(c) + (r + 1), hasHeader ? str(headers[c]) : '', i + 1, parts.length, parts[i]]);
+        return '完整内容见「长文本」：' + name + '!' + col(c) + (r + 1) + '（' + parts.length + ' 段）';
+      });
+    });
+    output.push({ name, rows, header: hasHeader || source.header !== false, widths: source.widths || [] });
+  }
+  if (long.length) {
+    if (long.length > 1048575) throw new Error('长文本超过 Excel 行数上限，请缩小导出范围');
+    const name = uniqueName('长文本', used);
+    // 名称冲突时同步主表提示，确保每处长文本都能定位。
+    if (name !== '长文本') for (const sheet of output) for (const row of sheet.rows) for (let c = 0; c < row.length; c++) if (typeof row[c] === 'string' && row[c].startsWith('完整内容见「长文本」：')) row[c] = row[c].replace('「长文本」', '「' + name + '」');
+    output.push({ name, header: true, rows: [['原工作表', 'Excel行号', '单元格', '字段', '分片序号', '分片总数', '原文分片（按序号拼接）']].concat(long), widths: [24, 12, 14, 28, 12, 12, 100] });
+  }
+  return output;
+}
+function sheetXml(sheet) {
+  let count = 1;
+  for (const row of sheet.rows) count = Math.max(count, row.length);
+  const last = col(count - 1) + Math.max(sheet.rows.length, 1);
+  const columns = Array.from({ length: count }, (_, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + Math.max(8, Math.min(100, Number(sheet.widths[i]) || (i < 4 ? 20 : 32))) + '" customWidth="1"/>').join('');
+  const rows = sheet.rows.map((row, r) => '<row r="' + (r + 1) + '">' + row.map((value, c) => {
+    const address = col(c) + (r + 1), style = sheet.header && r === 0 ? 1 : 0;
+    if (typeof value === 'number') return '<c r="' + address + '" s="' + style + '"><v>' + value + '</v></c>';
+    if (typeof value === 'boolean') return '<c r="' + address + '" s="' + style + '" t="b"><v>' + (value ? 1 : 0) + '</v></c>';
+    return '<c r="' + address + '" s="' + style + '" t="inlineStr"><is><t xml:space="preserve">' + xml(value) + '</t></is></c>';
+  }).join('') + '</row>').join('');
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:' + last + '"/><sheetViews><sheetView workbookViewId="0">' + (sheet.header ? '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>' : '') + '</sheetView></sheetViews><sheetFormatPr defaultRowHeight="30"/><cols>' + columns + '</cols><sheetData>' + rows + '</sheetData>' + (sheet.header && sheet.rows.length ? '<autoFilter ref="A1:' + last + '"/>' : '') + '<pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/></worksheet>';
+}
+const crcTable = (() => { const table = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; table[n] = c >>> 0; } return table; })();
+function crc32(bytes) { let crc = 0xFFFFFFFF; for (const value of bytes) crc = crcTable[(crc ^ value) & 0xFF] ^ (crc >>> 8); return (crc ^ 0xFFFFFFFF) >>> 0; }
+function zip(files, options = {}) {
+  const local = [], central = []; let offset = 0, centralSize = 0;
+  for (const [path, content, suppliedPacked] of files) {
+    const name = encoder.encode(path), bytes = typeof content === 'string' ? encoder.encode(content) : content, crc = crc32(bytes);
+    const compressed = suppliedPacked || (typeof options.compress === 'function' ? options.compress(bytes) : null);
+    const packed = compressed && compressed.length < bytes.length ? compressed : bytes, method = packed === bytes ? 0 : 8;
+    // TextEncoder、压缩函数或 iframe 可能返回另一个执行环境的字节数组。
+    if (!ArrayBuffer.isView(packed) || packed.BYTES_PER_ELEMENT !== 1) throw new Error('Excel 压缩结果格式不正确');
+    if (bytes.length > 0xFFFFFFFF || offset > 0xFFFFFFFF) throw new Error('导出文件过大，请缩小导出范围');
+    const head = new Uint8Array(30), a = new DataView(head.buffer);
+    a.setUint32(0, 0x04034b50, true); a.setUint16(4, 20, true); a.setUint16(6, 0x800, true); a.setUint16(8, method, true); a.setUint16(12, 33, true); a.setUint32(14, crc, true); a.setUint32(18, packed.length, true); a.setUint32(22, bytes.length, true); a.setUint16(26, name.length, true);
+    local.push(head, name, packed);
+    const entry = new Uint8Array(46), b = new DataView(entry.buffer);
+    b.setUint32(0, 0x02014b50, true); b.setUint16(4, 20, true); b.setUint16(6, 20, true); b.setUint16(8, 0x800, true); b.setUint16(10, method, true); b.setUint16(14, 33, true); b.setUint32(16, crc, true); b.setUint32(20, packed.length, true); b.setUint32(24, bytes.length, true); b.setUint16(28, name.length, true); b.setUint32(42, offset, true);
+    central.push(entry, name); offset += head.length + name.length + packed.length; centralSize += entry.length + name.length;
+  }
+  if (files.length > 65535 || offset + centralSize > 0xFFFFFFFF) throw new Error('导出文件过大，请缩小导出范围');
+  const end = new Uint8Array(22), view = new DataView(end.buffer);
+  view.setUint32(0, 0x06054b50, true); view.setUint16(8, files.length, true); view.setUint16(10, files.length, true); view.setUint32(12, centralSize, true); view.setUint32(16, offset, true);
+  const result = new Uint8Array(offset + centralSize + end.length); let at = 0;
+  for (const part of local.concat(central, [end])) { result.set(part, at); at += part.length; }
+  return result;
+}
+function workbookFiles(input) {
+  const sheets = normalizeSheets(input);
+  const declarations = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const files = [
+    ['[Content_Types].xml', declarations + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' + sheets.map((_, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') + '</Types>'],
+    ['_rels/.rels', declarations + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml', declarations + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>' + sheets.map((sheet, i) => '<sheet name="' + xml(sheet.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join('') + '</sheets><calcPr calcId="0"/></workbook>'],
+    ['xl/_rels/workbook.xml.rels', declarations + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + sheets.map((_, i) => '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('') + '<Relationship Id="rId' + (sheets.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+    ['xl/styles.xml', declarations + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="微软雅黑"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="微软雅黑"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1765B8"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
+  ];
+  sheets.forEach((sheet, i) => files.push(['xl/worksheets/sheet' + (i + 1) + '.xml', sheetXml(sheet)]));
+  return files;
+}
+function buildWorkbook(input, options = {}) { return zip(workbookFiles(input), options); }
+async function nativeCompress(bytes) {
+  if (typeof root.CompressionStream !== 'function' && typeof globalThis.CompressionStream !== 'function') return null;
+  const Stream = root.CompressionStream || globalThis.CompressionStream;
+  let stream;
+  try { stream = new Stream('deflate-raw'); } catch { return null; }
+  const reader = stream.readable.getReader(), writer = stream.writable.getWriter();
+  const reading = (async () => {
+    const parts = []; let length = 0;
+    while (true) { const { done, value } = await reader.read(); if (done) break; parts.push(value); length += value.length; }
+    const output = new Uint8Array(length); let at = 0;
+    for (const part of parts) { output.set(part, at); at += part.length; }
+    return output;
+  })();
+  await writer.write(bytes); await writer.close(); return reading;
+}
+async function buildWorkbookAsync(input, options = {}) {
+  const files = workbookFiles(input), prepared = [];
+  const compressor = typeof options.compress === 'function' ? options.compress : nativeCompress;
+  for (const [path, content] of files) {
+    const bytes = encoder.encode(content), packed = await compressor(bytes);
+    prepared.push([path, bytes, packed]);
+  }
+  return zip(prepared);
+}
+function downloadBytes(fileName, bytes) {
+  if (!root.document || !root.URL || !root.Blob) throw new Error('当前环境不支持直接下载，请保存生成的 Excel 文件');
+  const blob = new Blob([bytes], { type: MIME }), url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = /\.xlsx$/i.test(fileName) ? fileName : fileName + '.xlsx';
+  document.body.append(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
+  return bytes;
+}
+function flatten(value, prefix, rows) {
+  if (value && typeof value === 'object' && Object.keys(value).length) {
+    for (const key of Object.keys(value)) flatten(value[key], prefix ? prefix + '.' + key : key, rows);
+  } else rows.push([prefix, value === null ? 'null' : Array.isArray(value) ? '[]' : value && typeof value === 'object' ? '{}' : value, value === null ? '空值' : Array.isArray(value) ? '数组' : typeof value]);
+}
+function objectSheet(name, value) { const rows = []; flatten(value, '', rows); return { name, headers: ['字段路径', '内容', '数据类型'], rows, widths: [60, 100, 14] }; }
+function compare(actual, expected) {
+  if (!actual || !expected) return '';
+  if (actual === expected) return '对';
+  if (expected === '人工二审') return '该提二审';
+  if (actual === '人工二审') return '不用提二审';
+  const ranks = { 不处罚: 0, 警告: 1, 处罚: 2 };
+  if (!own(ranks, actual) || !own(ranks, expected)) return '未定';
+  return ranks[actual] < ranks[expected] ? '偏轻' : '偏重';
+}
+function verdict(task, view, label, bb) {
+  if (!label || !label.cat) return { should: '', k: '', a: '' };
+  if (label.cat === '待定') return { should: '', k: '未定', a: bb ? '' : '未定' };
+  const ai = first(task.aiClass, task.aiActionClass, view.aiAct), human = first(task.humanClass, task.manualActionClass, view.huAct);
+  const kSide = ['人工严格', '人工宽松'].includes(label.cat), aSide = ['AI严格', 'AI宽松', 'AI上下文缺失', 'AI准确，但言论变星了'].includes(label.cat), ok = label.cat === '无异常';
+  const should = label.should || (!bb && kSide && ai !== human ? ai : !bb && (aSide || ok) ? human : '');
+  if (label.should) { const a = compare(ai, should); return { should, k: compare(human, should) || '未定', a: bb ? '' : a === '偏轻' ? '偏松' : a === '偏重' ? '偏严' : a || '未定' }; }
+  if (bb) return { should, k: should ? compare(human, should) : '未定', a: '' };
+  const k = should ? compare(human, should) : kSide ? label.cat === '人工宽松' ? '偏轻' : '偏重' : aSide || ok ? '对' : '未定';
+  let a = '未定';
+  if (aSide) a = { AI严格: '偏严', AI宽松: '偏松', AI上下文缺失: '缺上下文', 'AI准确，但言论变星了': '算了变星' }[label.cat];
+  else if (ok && (!should || should === human)) a = '对';
+  else if (should) { a = compare(ai, should); a = a === '偏轻' ? '偏松' : a === '偏重' ? '偏严' : a; }
+  else if (kSide) a = ai === human ? k === '偏轻' ? '偏松' : '偏严' : '对';
+  return { should, k, a };
+}
+function analysisSheets(pkg, options = {}) {
+  if (!pkg || pkg.format !== 'report-qc-analysis' || !Array.isArray(pkg.cases)) throw new Error('整批分析数据格式不正确，请刷新页面后重试');
+  const period = obj(pkg.period), bb = period.product === 'bb', summary = obj(obj(pkg.stats).summary);
+  const views = new Map((options.caseViews || []).map(value => [str(value.id), value]));
+  const rows = [], labels = [], assigns = [], audit = [], aiQuotes = [], contexts = [], chats = [], comparison = [], sampling = [];
+  const total = Number(summary.valid), differences = Number(summary.inconsistent);
+  const rate = !bb && summary.valid != null && summary.inconsistent != null && total > 0 && Number.isFinite(differences) ? (differences / total * 100).toFixed(2) + '%' : '';
+  for (const c of pkg.cases) {
+    const t = obj(c.task), view = obj(views.get(str(c.id)) || c.view), ai = obj(first(obj(c.evidence).ai, t.ai)), human = obj(t.hu), id = str(c.id);
+    const label = obj(obj(pkg.labels)[id]), assignment = obj(pkg.assign)[id], a = typeof assignment === 'string' ? { who: assignment } : obj(assignment);
+    const q = list(first(ai.evidence, t.aiEvidence, view.ev, t.ev)), ctx = list(ai.context_data), chat = obj(first(obj(c.evidence).chat, t.chat));
+    const uid = str(first(t.uid, view.uid)), rid = str(first(c.reportId, t.reportId, view.rid)), status = !label.cat ? '未标注' : label.cat === '待定' ? '待定' : '已标注';
+    const v = verdict(t, view, label, bb), aiAct = first(t.aiClass, t.aiActionClass, view.aiAct), huAct = first(t.humanClass, t.manualActionClass, view.huAct);
+    const execution = first(t.execution, t.manualHandleDesc, obj(obj(t.manualEvidence).manual).desc, human.exec, obj(view.hu).exec);
+    const quoteText = q.map(value => typeof value === 'object' ? first(value.x, value.text, value.content, str(value)) : str(value)).join('\n');
+    rows.push([id, c.seq, rid, uid, products[c.product || period.product] || c.product || period.product, period.name, bb ? kinds[c.kind || t.kind] || c.kind || t.kind : c.same ? '一致' : '差异', first(view.team, t.team), first(t.handler, human.handler, view.h), first(t.amount, t.rechargeAmount, view.amt), first(t.queue, view.q), first(t.reportTime, view.rt), first(t.handleTime, view.ht), first(ai.detect_at, t.aiDetectTime, view.dt), first(t.channel, t.reportChannel, view.ch), first(t.type, t.reportType, view.ty), first(t.content, t.reportedContent, t.manualContent, view.x), first(t.nickname, view.nick), first(t.currentNick, view.currentNick), aiAct, first(t.aiAction, view.aiRaw), first(ai.severity, obj(view.ai).grade, obj(t.aiSummary).severity), first(ai.suggestion_verdict, ai.suggestion_conclusion, ai.conclusion, ai.verdict, t.aiSuggestionVerdict, t.aiVerdict, obj(view.ai).verdict), first(ai.reason, ai.reasoning, obj(t.aiSummary).reason, obj(view.ai).reason), joined(first(ai.hit_rules, t.aiHitRulesCsv, obj(t.aiSummary).hit_rules, obj(view.ai).rules)), first(ai.suggestion_desc, ai.ruleTxt, obj(view.ai).ruleTxt), first(ai.violation_type, obj(t.aiSummary).violation_type, obj(view.ai).type), quoteText, huAct, first(t.humanAction, t.manualAction, view.huRaw), execution, first(obj(t.executionEvidenceSource).backendError, obj(view.hu).executionError), first(t.remark, t.manualRemark, human.remark, obj(view.hu).remark), first(t.relation, view.dir), c.evidenceStatus, first(t.aiDetailStatus, obj(view.evidenceState).ai), first(t.chatStatus, chat.status, obj(view.evidenceState).chat), first(t.executionEvidenceStatus, t.manualHandleDescStatus, obj(view.evidenceState).execution), a.who || '', status, label.cat || '', v.should, v.k, v.a, joined(label.k), joined(label.a), joined(label.reasons), label.notes || '', label.by || '', label.at || '', label.how || '', !!label.derived]);
+    labels.push([id, rid, uid, status, label.cat || '', label.should || '', v.should, v.k, v.a, joined(label.k), joined(label.a), joined(label.reasons), label.notes || '', label.by || '', label.at || '', label.how || '', !!label.derived, first(label.rev), first(label.ts)]);
+    assigns.push([id, rid, uid, a.who || '', a.by || '', a.at || '', first(a.rev), first(a.ts)]);
+    for (const item of obj(pkg.audit)[id] || []) audit.push([id, rid, uid, first(item.id), first(item.at), first(item.by), first(item.text), first(item.rev), str(item)]);
+    q.forEach((item, index) => { const quote = obj(item); const mapped = list(first(view.ev, t.ev))[index] || {}; aiQuotes.push([id, rid, uid, index + 1, typeof item === 'string' ? item : first(quote.x, quote.text, quote.content, str(item)), first(quote.t, quote.time), first(quote.s, mapped.s) === 'm' ? '变星' : first(quote.s, mapped.s) === 'p' ? '未变星' : '无法确认', str(item)]); });
+    ctx.forEach((item, index) => { const m = obj(item); contexts.push([id, rid, uid, index + 1, first(m.trigger_time, m.event_time, m.time), str(first(m.sender_uid, m.uid)), first(m.content, m.text), first(m.is_reported), first(m.join_previous), str(item)]); });
+    const chatList = Array.isArray(chat.list) ? chat.list : list(t.rows).filter(row => row && (row.f & 4));
+    chatList.forEach((item, index) => { const m = obj(item); chats.push([id, rid, uid, index + 1, first(m.event_time, m.t, m.time), str(first(m.uid, m.sender_uid, uid)), first(m.content, m.text, m.x), first(m.status), first(m.response_param1, obj(m.moderation).netease), first(m.response_param2, obj(m.moderation).wechat), first(obj(m.moderation).douyin), first(chat.source), first(chat.from), first(chat.to), first(chat.status), first(chat.target?.index === index ? '原句' : ''), str(item)]); });
+    list(first(view.rows, t.rows)).forEach((item, index) => { const m = obj(item), flags = Number(m.f || 0); comparison.push([id, rid, uid, index + 1, first(m.t), first(m.x), flags & 1 ? '是' : '', flags & 2 ? '是' : '', flags & 4 ? '是' : '', flags & 4 ? flags & 16 ? '变星' : '未变星' : '无法确认', first(m.gx), first(m.gt), first(m.raw), joined(m.ai), joined(m.kf), str(item)]); });
+    const smp = obj(c.sampling);
+    sampling.push([id, rid, uid, c.taskKey, c.pool, first(smp.stratumKey, smp.stratum), first(smp.N, smp.populationSize), first(smp.n, smp.sampleSize), first(smp.weight), first(smp.inclusionProbability), first(smp.selectionHash), first(smp.weightMeaning), str(c.sampling), str(c.sourceTrace)]);
+  }
+  const counts = obj(pkg.counts), overview = [
+    ['产品', products[period.product] || period.product], ['期次', period.name], ['开始日期', period.startDate], ['结束日期', period.endDate], ['导出人', pkg.exportedBy], ['导出时间', pkg.exportedAt],
+    ['本文件范围', '当前产品、当前期次的整批样本，不受页面筛选影响'], ['整批样本数', pkg.cases.length], ['已标注（含待定）', first(counts.labeled)], ['待定', first(counts.pending)], ['已完成（不含待定）', first(counts.finalized)], ['未标注', first(counts.unlabeled)], ['已分配', first(counts.assigned)],
+    ['全量有效比较数', bb ? '奔奔无 AI，不计算 AI 与人工不一致率' : first(summary.valid)], ['全量四动作不一致数', bb ? '' : first(summary.inconsistent)], ['全量四动作不一致率', rate], ['不一致率口径', obj(pkg.metricDefinition).overallInconsistency || '使用全量有效比较数作为分母，不以抽样标注比例代替'], ['标注口径', obj(pkg.metricDefinition).annotations], ['字段为空', '源记录未保存或未取得的字段留空，不把空值改成 0 或无异常'], ['长文本', '超过单元格安全长度的内容在“长文本”表分片保留；按原工作表、单元格、分片序号拼接'], ['完整原始记录', '“完整原始数据”表按分片序号拼接 JSON 片段，可还原本次整批分析包'],
+  ];
+  for (const text of pkg.limitations || []) overview.push(['数据限制', text]);
+  const original = chunks(JSON.stringify(pkg));
+  return [
+    { name: '导出说明与全量指标', headers: ['项目', '内容'], rows: overview, widths: [32, 100] },
+    { name: '样本明细', headers: ['样本编号', '序号', '举报ID', 'UID', '产品', '期次', '样本类型', '团队', '处理客服', '举报时被举报者充值（元）', '充值分档', '举报时间', '客服处理时间', 'AI检测时间', '渠道', '举报类型', '被举报内容', '举报时昵称', '当前昵称', 'AI建议动作', 'AI原始建议', 'AI严重等级（原值）', 'AI结论', 'AI理由', 'AI命中规则', 'AI处理规则说明', 'AI违规类型', 'AI引用证据', '客服实际动作', '客服原始处理结果', '实际处罚结果', '执行异常', '客服引用与备注', '差异方向', '取证总状态', 'AI取证状态', '聊天取证状态', '处罚取证状态', '分配给', '标注状态', '标注分类', '应处理为', '客服判定', 'AI判定', '客服问题', 'AI问题', '原因分类', '补充说明', '标注人', '标注时间', '标注方式', '按备注整理'], rows },
+    { name: '标注结果', headers: ['样本编号', '举报ID', 'UID', '标注状态', '标注分类', '保存的应处理为', '判定采用的应处理为', '客服判定', 'AI判定', '客服问题', 'AI问题', '原因分类', '补充说明', '标注人', '标注时间', '标注方式', '按备注整理', '修改版本', '保存时间戳'], rows: labels },
+    { name: '分配记录', headers: ['样本编号', '举报ID', 'UID', '分配给', '分配人', '分配时间', '修改版本', '保存时间戳'], rows: assigns },
+    { name: '修改记录', headers: ['样本编号', '举报ID', 'UID', '记录编号', '时间', '操作人', '修改内容', '修改版本', '原始记录'], rows: audit },
+    { name: 'AI引用证据', headers: ['样本编号', '举报ID', 'UID', '引用序号', 'AI引用原文', '引用时间', 'GM核对状态', '原始引用记录'], rows: aiQuotes },
+    { name: 'AI检测上下文', headers: ['样本编号', '举报ID', 'UID', '上下文序号', '发言时间', '发言人UID', '内容', '是否被举报原句（原值）', '连接前句（原值）', '原始记录'], rows: contexts },
+    { name: 'GM聊天记录', headers: ['样本编号', '举报ID', 'UID', '记录序号', '发言时间', '发言人UID', '聊天原文', '审核状态（原值）', '审核返回1（原值）', '审核返回2（原值）', '抖音审核（原值）', '日志来源', '查询开始时间', '查询结束时间', '查询状态', '原句定位', '原始记录'], rows: chats },
+    { name: '逐句证据对照', headers: ['样本编号', '举报ID', 'UID', '记录序号', '时间', 'AI上下文或展示原文', '被举报原句', '属于AI检测上下文', '已匹配GM原聊天', 'GM变星核对', '匹配GM原文', '匹配GM时间', '审核返回原文', 'AI引用', '客服引用', '完整对照记录'], rows: comparison },
+    { name: '逐条抽样与来源', headers: ['样本编号', '举报ID', 'UID', '任务键', '抽样池', '抽样层', '层内全量N', '层内抽样n', '权重（原精度）', '入选概率（未知留空）', '选择哈希', '权重含义', '完整抽样记录', '完整来源追踪'], rows: sampling },
+    objectSheet('全量统计', pkg.stats), objectSheet('期次与抽检设置', period), objectSheet('来源与数据集元信息', { source: pkg.source, datasetMetadata: pkg.datasetMetadata, metricDefinition: pkg.metricDefinition, limitations: pkg.limitations }),
+    { name: '完整原始数据', headers: ['格式', '分片序号', '分片总数', 'JSON片段（按序号拼接）'], rows: original.map((part, i) => [pkg.format, i + 1, original.length, part]), widths: [25, 12, 12, 100] },
+  ];
+}
+const api = Object.freeze({ MIME, buildWorkbook, buildWorkbookAsync, analysisSheets, buildAnalysisWorkbook: (pkg, options) => buildWorkbook(analysisSheets(pkg, options), options), buildAnalysisWorkbookAsync: (pkg, options) => buildWorkbookAsync(analysisSheets(pkg, options), options), downloadBytes, downloadWorkbook: (name, sheets) => downloadBytes(name, buildWorkbook(sheets)), downloadWorkbookAsync: async (name, sheets, options) => downloadBytes(name, await buildWorkbookAsync(sheets, options)), downloadAnalysisWorkbook: (name, pkg, options) => downloadBytes(name, buildWorkbook(analysisSheets(pkg, options), options)), downloadAnalysisWorkbookAsync: async (name, pkg, options) => downloadBytes(name, await buildWorkbookAsync(analysisSheets(pkg, options), options)) });
+root.RQExcel = api;
+if (typeof globalThis !== 'undefined') globalThis.RQExcel = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* 保存提示的位置仅记在当前浏览器，不改变标注数据。 */
+(function(root){
+'use strict';
+const panels=new WeakMap();
+function attach(panel,{handle=panel,key='rq:saved-hint:position',padding=8}={}){
+  if(!panel||typeof panel.getBoundingClientRect!=='function')return null;
+  if(panels.has(panel)){const existing=panels.get(panel);existing.layout();return existing;}
+  let position=null,drag=null;
+  const store=()=>{try{if(position)root.localStorage.setItem(key,JSON.stringify(position));else root.localStorage.removeItem(key);}catch{}};
+  try{const p=JSON.parse(root.localStorage.getItem(key)||'null');if(p&&Number.isFinite(p.x)&&Number.isFinite(p.y))position={x:p.x,y:p.y};}catch{}
+  function put(x,y){
+    const r=panel.getBoundingClientRect(),width=root.innerWidth||document.documentElement.clientWidth,height=root.innerHeight||document.documentElement.clientHeight;
+    position={x:Math.round(Math.max(padding,Math.min(x,Math.max(padding,width-r.width-padding)))),y:Math.round(Math.max(padding,Math.min(y,Math.max(padding,height-r.height-padding))))};
+    Object.assign(panel.style,{left:position.x+'px',top:position.y+'px',right:'auto',bottom:'auto',transform:'none'});
+  }
+  function layout(){if(position&&!panel.hidden)put(position.x,position.y);}
+  function reset(){position=null;for(const p of ['left','top','right','bottom','transform'])panel.style[p]='';store();}
+  handle.title='按住拖动；方向键微调；双击恢复默认位置';
+  if(handle.setAttribute){handle.setAttribute('tabindex','0');handle.setAttribute('aria-label','移动保存提示：按住拖动，方向键微调，双击恢复默认位置');}
+  handle.addEventListener('pointerdown',e=>{
+    if(e.button!=null&&e.button!==0||e.target?.closest?.('button,a,input,textarea,select'))return;
+    const r=panel.getBoundingClientRect();drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:r.left,top:r.top};
+    try{handle.setPointerCapture(e.pointerId);}catch{}
+    panel.classList.add('dragging');e.preventDefault();
+  });
+  handle.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;put(drag.left+e.clientX-drag.x,drag.top+e.clientY-drag.y);e.preventDefault();});
+  function end(e){if(!drag||e.pointerId!==drag.id)return;drag=null;try{handle.releasePointerCapture(e.pointerId);}catch{}panel.classList.remove('dragging');store();}
+  handle.addEventListener('pointerup',end);handle.addEventListener('pointercancel',end);handle.addEventListener('lostpointercapture',end);
+  handle.addEventListener('dblclick',e=>{reset();e.preventDefault();});
+  handle.addEventListener('keydown',e=>{
+    const dirs={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]},d=dirs[e.key];
+    if(!d)return;const r=panel.getBoundingClientRect(),step=e.shiftKey?20:5;put(r.left+d[0]*step,r.top+d[1]*step);store();e.preventDefault();
+  });
+  root.addEventListener('resize',()=>{layout();if(position)store();});
+  if(typeof ResizeObserver!=='undefined')new ResizeObserver(layout).observe(panel);
+  const api={layout,reset};panels.set(panel,api);layout();return api;
+}
+root.RQFloatingPanel={attach};
+})(typeof window!=='undefined'?window:globalThis);
+
+</script>
+<script>
+// 团队反馈页只读取本组独立问题包；不加载平台案例、账号、标注或分配写权限。
+(function(){
+'use strict';
+const CFG=Object.assign({bucket:'qc-review-1447704904',region:'ap-guangzhou'},window.RQ_TEAM_TEST_CONFIG||{});
+const COS=CFG.cosBase||('https://'+CFG.bucket+'.cos.'+CFG.region+'.myqcloud.com'),te=new TextEncoder(),td=new TextDecoder();
+const enc=s=>encodeURIComponent(String(s)).replace(/[!'()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
+const bytes=s=>{const b=atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4));return Uint8Array.from(b,x=>x.charCodeAt(0));};
+function parse(link){const hash=String(link||'').includes('#')?String(link).split('#')[1]:String(link||'').replace(/^#/,'');const a=hash.split('&')[0].split('.');if(a.length!==6||a[0]!=='t1'||!/^[-\w]{22}$/.test(a[1])||!/^[-\w]{43}$/.test(a[2])||!/^\d+-\d+$/.test(a[3])||!(/^[0-9a-f]{40}$/.test(a[4]))||!/^[A-Za-z0-9]{10,}$/.test(a[5]))throw Error('团队查看链接不完整，请重新复制完整链接');return{id:a[1],key:bytes(a[2]),t:a[3].replace('-',';'),sig:a[4],ak:a[5]};}
+const pathOf=L=>'q/tf_'+L.id+'/';
+const url=(L,path,t,sig)=>COS+'/'+path.split('/').map(enc).join('/')+'?q-sign-algorithm=sha1&q-ak='+L.ak+'&q-sign-time='+enc(t)+'&q-key-time='+enc(t)+'&q-header-list=host&q-url-param-list=&q-signature='+sig;
+async function keyOf(L){return crypto.subtle.importKey('raw',L.key,'AES-GCM',false,['encrypt','decrypt']);}
+async function unseal(key,buf,aad){const b=new Uint8Array(buf);return JSON.parse(td.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12),additionalData:te.encode(aad)},key,b.slice(12))));}
+async function seal(key,obj,aad){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:te.encode(aad)},key,te.encode(JSON.stringify(obj))));const out=new Uint8Array(iv.length+ct.length);out.set(iv);out.set(ct,12);return out;}
+async function get(L,key,path,t,sig){const r=await fetch(url(L,path,t,sig),{cache:'no-store',referrerPolicy:'no-referrer'});if(r.status===404)return null;if(!r.ok)throw Error(r.status===403?'链接已过期或暂不能访问，请联系质检负责人重新生成':'读取团队反馈失败，请稍后重试');return{data:await unseal(key,await r.arrayBuffer(),path),etag:r.headers.get('ETag')||''};}
+async function open(link){const L=parse(link),p=pathOf(L),key=await keyOf(L);for(let tries=0;tries<3;tries++){const ir=await get(L,key,p+'index.bin',L.t,L.sig);if(!ir)throw Error('团队查看链接已失效，请联系质检负责人');const index=ir.data;if(index.revoked)throw Error(index.reason||'该团队查看链接已失效，请联系质检负责人');if(index.format!=='report-qc-team-feedback'||index.id!==L.id||!index.get?.data)throw Error('团队反馈数据范围不正确');if(Date.now()>=index.expiresAt)throw Error('团队查看链接已过期，请联系质检负责人重新生成');const dr=await get(L,key,p+'data.bin',index.get.t,index.get.data);const data=dr?.data;if(data?.linkId!==L.id||data?.team!==index.team||Number(data?.period?.id)!==Number(index.periodId))throw Error('团队反馈数据范围不正确');if(data.updatedAt!==index.updatedAt)continue;if(!Array.isArray(data.cases)||data.cases.some(c=>!/^c\d+$/.test(c.id)||!index.get.responses?.[c.id]||!index.put.responses?.[c.id]||!(/^[0-9a-f]{64}$/.test(c.reviewVersion))))throw Error('团队反馈明细不完整，请稍后重新打开');return{L,p,key,index,data};}throw Error('负责人正在更新反馈，请稍后重新打开');}
+const validHistory=h=>(Array.isArray(h)?h:[]).filter(x=>['认可','有异议'].includes(x.status)&&typeof x.by==='string'&&x.by.trim()&&x.by.length<=60&&typeof x.note==='string'&&x.note.length<=2000&&Number.isFinite(Number(x.at))&&/^[0-9a-f]{64}$/.test(x.reviewVersion||'')).sort((a,b)=>Number(a.at)-Number(b.at));
+async function responseFor(ctx,c){const{L,p,key,index}=ctx,path=p+'responses/'+c.id+'.bin';const r=await get(L,key,path,index.get.t,index.get.responses[c.id]);if(!r)return{object:{version:1,linkId:L.id,caseId:c.id,hist:[]},etag:'',path};if(r.data.linkId!==L.id||r.data.caseId!==c.id)throw Error('团队回复的范围不正确');return{object:{...r.data,hist:validHistory(r.data.hist)},etag:r.etag,path};}
+async function status(link){const ctx=await open(link),items=[],warnings=[],queue=ctx.data.cases.slice();await Promise.all(Array.from({length:Math.min(6,queue.length)},async()=>{while(queue.length){const c=queue.shift();try{const r=await responseFor(ctx,c),last=r.object.hist.at(-1);if(last)items.push({caseId:c.id,reportId:c.reportId,...last,stale:last.reviewVersion!==c.reviewVersion,history:r.object.hist});}catch{warnings.push(c.reportId+'的团队回复读取失败，请重试');}}}));items.sort((a,b)=>ctx.data.cases.findIndex(c=>c.id===a.caseId)-ctx.data.cases.findIndex(c=>c.id===b.caseId));return{generated:true,periodId:ctx.data.period.id,team:ctx.data.team,expiresAt:ctx.index.expiresAt,updatedAt:Date.now(),items,counts:{total:ctx.data.cases.length,confirmed:items.filter(x=>!x.stale&&x.status==='认可').length,disputed:items.filter(x=>!x.stale&&x.status==='有异议').length,pending:ctx.data.cases.length-items.filter(x=>!x.stale).length,needsReview:items.filter(x=>x.stale).length},warnings};}
+async function save(link,caseId,value,note,by,expectedVersion){if(!['认可','有异议'].includes(value))throw Error('请先选择认可或有异议');by=String(by||'').trim();note=String(note||'').trim();if(!by||by.length>60)throw Error('请填写反馈人姓名（最多60字）');if(note.length>2000)throw Error('反馈说明最多2000字');if(value==='有异议'&&!note)throw Error('有异议时请填写说明');const ctx=await open(link),c=ctx.data.cases.find(x=>x.id===caseId);if(!c)throw Error('这条问题已更新或移除，请刷新页面');if(expectedVersion&&expectedVersion!==c.reviewVersion)throw Error('质检内容已更新，请刷新并核对后再反馈');const event={eid:Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>x.toString(16).padStart(2,'0')).join(''),status:value,note,by,at:Date.now(),reviewVersion:c.reviewVersion};for(let tries=0;tries<3;tries++){const r=await responseFor(ctx,c),object={...r.object,hist:r.object.hist.concat(event).slice(-60)};const headers={'Content-Type':'application/octet-stream',...(r.etag?{'If-Match':r.etag}:{'If-None-Match':'*'})};const wr=await fetch(url(ctx.L,r.path,ctx.index.put.t,ctx.index.put.responses[c.id]),{method:'PUT',headers,body:await seal(ctx.key,object,r.path),referrerPolicy:'no-referrer'});if(wr.status===412||wr.status===409)continue;if(!wr.ok)throw Error(wr.status===403?'链接已过期，反馈未保存，请联系质检负责人':'反馈未保存，请重试');return event;}throw Error('另一位同事正在修改这条，反馈未保存，请刷新后重试');}
+window.RQTeamFeedbackClient={parse,open,status,save};
+if(!/^#t1\./.test(String(location.hash||'')))return;
+window.RQ_TEAM_FEEDBACK_ACTIVE=true;
+const link=location.href||location.hash;
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=String(text);if(cls)e.className=cls;return e;};
+const root=el('main',null,'panel');root.style.margin='24px';root.style.padding='24px';root.style.maxWidth='none';
+document.body.replaceChildren(root);
+root.append(el('h1','团队反馈'),el('p','正在读取本组问题……','muted'));
+let ctx=null,state=null,filter='all';
+const humanTime=n=>{const d=new Date(Number(n)+8*3600e3);return d.toISOString().slice(0,16).replace('T',' ');};
+function message(text,error){const m=document.getElementById('teamMessage');if(m){m.textContent=text;m.className=error?'tag red':'muted';}}
+function kv(box,name,text){if(text==null||text==='')return;const p=el('p');p.style.whiteSpace='pre-wrap';p.append(el('b',name+'：'),el('span',text));box.append(p);}
+function render(){root.replaceChildren();root.append(el('h1',ctx.data.period.productName+' · '+ctx.data.teamName+' · 团队反馈'));root.append(el('p',ctx.data.period.name+' · 需调整 '+ctx.data.cases.length+' 条 · 已认可 '+state.counts.confirmed+' · 有异议 '+state.counts.disputed+' · 待反馈 '+state.counts.pending,'muted'));const form=el('div',null,'form-row');const name=el('input');name.id='teamResponder';name.placeholder='反馈人姓名';name.maxLength=60;try{name.value=sessionStorage.getItem('rq-team-name')||'';}catch{}form.append(el('label','反馈人：'),name);const refresh=el('button','刷新反馈');refresh.type='button';refresh.onclick=()=>reload();form.append(refresh);for(const[k,text]of[['all','全部'],['pending','待反馈'],['有异议','有异议']]){const b=el('button',text,filter===k?'primary':'');b.type='button';b.onclick=()=>{try{sessionStorage.setItem('rq-team-name',name.value);}catch{}filter=k;render();};form.append(b);}root.append(form,el('p','', 'muted'));root.lastChild.id='teamMessage';if(!ctx.data.cases.length)root.append(el('p','本组当前已无需要调整的问题。','muted'));if(state.warnings.length)message('部分回复暂未读到，请点刷新反馈重试。',true);for(const c of ctx.data.cases){const prior=state.items.find(x=>x.caseId===c.id),current=prior&&!prior.stale?prior:null;if(filter==='pending'&&current)continue;if(filter==='有异议'&&current?.status!=='有异议')continue;const card=el('section',null,'member');const heading=el('header');heading.append(el('b',c.handler+' · 举报 '+c.reportId),el('span',current?current.status:prior?.stale?'质检内容已更新，待重新反馈':'待反馈',current?.status==='认可'?'tag normal':current?.status==='有异议'?'tag red':'tag warn'));card.append(heading);kv(card,'UID',c.uid);kv(card,'举报时间',c.reportTime);kv(card,'客服处理时间',c.handleTime);kv(card,'举报时充值（元）',c.amount);kv(card,c.kind==='nick'?'被举报昵称':'被举报内容',c.kind==='nick'?c.nickname:c.content);if(c.kind==='avatar'&&/^https:\/\//.test(c.avatar)){const img=el('img');img.src=c.avatar;img.alt='举报时头像';img.className='ph';img.referrerPolicy='no-referrer';card.append(img);}kv(card,'客服实际处理',c.human.action+' '+c.human.raw);kv(card,'具体处罚',c.human.execution);kv(card,'执行异常',c.human.error);kv(card,'客服引用证据',c.human.quotes.map(x=>x.text+(x.state?'（'+x.state+'）':'')).join('\n'));if(c.ai){kv(card,'AI建议',c.ai.action+' '+c.ai.raw);kv(card,'AI理由',c.ai.reason);kv(card,'AI引用证据',c.ai.quotes.map(x=>x.text+(x.state?'（'+x.state+'）':'')).join('\n'));}kv(card,'应处理为',c.review.should);kv(card,'客服问题',c.review.problems.join('、'));kv(card,'质检说明',c.review.notes);kv(card,'质检人及时间',c.review.by+' '+c.review.at);const evidence=el('details',null,'plain');evidence.append(el('summary','查看证据'));kv(evidence,'证据范围',c.scopeNote);for(const[source,rows]of[['AI检测上下文',c.aiContext],['GM原聊天',c.context]]){if(!rows.length)continue;evidence.append(el('h3',source));for(const r of rows)kv(evidence,r.time||'时间未返回',(r.text||'')+(r.visible?'；对外显示：'+r.visible:'')+(r.state?'（'+r.state+'）':''));}card.append(evidence);const controls=el('div',null,'form-row'),agree=el('button','认可',current?.status==='认可'?'primary':''),disagree=el('button','有异议',current?.status==='有异议'?'primary':''),note=el('textarea'),saveBtn=el('button','保存反馈','primary'),msg=el('span','', 'muted');agree.type=disagree.type=saveBtn.type='button';let choice=current?.status||'';note.rows=2;note.maxLength=2000;note.placeholder='反馈说明；有异议时必填';note.value=prior?.note||'';agree.onclick=()=>{choice='认可';agree.className='primary';disagree.className='';};disagree.onclick=()=>{choice='有异议';agree.className='';disagree.className='primary';};saveBtn.onclick=async()=>{saveBtn.disabled=agree.disabled=disagree.disabled=true;msg.textContent='正在保存……';try{const by=name.value;try{sessionStorage.setItem('rq-team-name',by);}catch{}const result=await save(link,c.id,choice,note.value,by,c.reviewVersion);const old=state.items.findIndex(x=>x.caseId===c.id);const item={caseId:c.id,reportId:c.reportId,...result,stale:false};if(old<0)state.items.push(item);else state.items[old]=item;state.counts.confirmed=state.items.filter(x=>!x.stale&&x.status==='认可').length;state.counts.disputed=state.items.filter(x=>!x.stale&&x.status==='有异议').length;state.counts.pending=ctx.data.cases.length-state.items.filter(x=>!x.stale).length;msg.textContent='已保存 '+humanTime(result.at);msg.className='tag normal';heading.lastChild.textContent=choice;heading.lastChild.className=choice==='认可'?'tag normal':'tag red';}catch(e){msg.textContent=e.message||'反馈未保存，请重试';msg.className='tag red';}finally{saveBtn.disabled=agree.disabled=disagree.disabled=false;}};controls.append(agree,disagree,saveBtn,msg);card.append(note,controls);if(prior)kv(card,prior.stale?'上次反馈（内容更新前）':'最近反馈',prior.by+' · '+humanTime(prior.at)+' · '+prior.status);root.append(card);}root.append(el('p','链接有效至 '+humanTime(ctx.index.expiresAt)+'；本页仅含该团队需调整的问题，保存反馈不会修改质检标注。','muted'));}
+async function reload(){try{message('正在刷新……',false);ctx=await open(link);state=await status(link);render();}catch(e){if(ctx)message(e.message||'读取失败，请重试',true);else{root.replaceChildren(el('h1','团队反馈'),el('p',e.message||'读取失败，请重试','tag red'));const retry=el('button','重试');retry.onclick=reload;root.append(retry);}}}
+reload();
+})();
+
+</script>
 <script type="text/rq-page" id="rq-page">
 (function(){
 'use strict';
@@ -818,6 +1149,7 @@ const batchCases=()=>DATA.cases.filter(c=>c.p===S.batch);
 const B=()=>DATA.batches.find(b=>b.key===S.batch);
 const isNew=()=>S.batch==='new';
 const isLead=()=>!!ME.admin;
+const canExport=()=>isLead()||ME.canExport===true;
 /* 分给别人的单：同事只能看、不能存（只有分到的人和负责人能改），免得两个人标同一条 */
 const lockedBy=c=>{const w=S.assign[c.id]||'';return !isLead()&&w&&w!==S.me?w:'';};
 const tn=t=>S.teamName[t]||t;
@@ -905,8 +1237,8 @@ function renderHero(){
   $('sampRule').textContent=nextScope+'每周共抽 '+fmt(sp.cap)+' 条，冬日 : 奔奔 = '+partsTxt(sp.mix,['dr','bb'])+'（冬日 '+fmt(pl.dr.q)+' 条、奔奔 '+fmt(pl.bb.q)+' 条）。按比例（'+rates+'）不足时补到目标，超过时按目标抽。某类不足先从同产品其他类型补，整个产品不足时剩余名额'+SAMP_LEFT[sp.left]+'。'+mixTxt;
   renderWeeklyGuide();
   $('privacy').textContent='内部数据：玩家号码、聊天原文和处理结果只在质检里用，别外传。';
-  const ae=$('analysisExportBtn');if(ae){ae.hidden=!isLead();ae.disabled=CLOUD||!b.periodId;ae.title=CLOUD?pcOnly('导出整批分析数据'):'';}
-  $('exportBtn').hidden=!isLead();
+  const ae=$('analysisExportBtn');if(ae){ae.hidden=!canExport();ae.disabled=!b.periodId||!!S.exportBusy;ae.title='导出当前产品、当前期次的全部样本、证据和标注';}
+  $('exportBtn').hidden=!canExport();
   renderSharedScope();
 }
 function renderSharedScope(){
@@ -922,7 +1254,7 @@ function renderWeeklyGuide(){
     ['核对进度','在「本周抽检」查看阶段、数量和待核对统计。入选后按固定举报 ID 补证据，证据不完整的保留实际状态。完成后点「打开质检平台」，在左上角分别核对两产品的新一期。'],
     ['分配给同事','负责人进入「抽检与分配 → 标注分配」，核对两产品期次，选择同事，点「平均分完」或填写每人条数。核对各人分到的两产品数量后点「分配」。只分未分配的未标样本；同事登录「工作台」，点「开始标注」。'],
     ['逐条标注','先看举报原文、客服实际处理和证据，再明确选「应处理为」或「待定」。冬日分别判断客服与 AI，奔奔只判断客服。需要说明时点「补充原因」，保存成功后再到下一条；已保存的仍可重新打开修改。'],
-    ['导出分析','负责人回到本机平台，在对应产品、对应期次的「质检明细」点「导出整批分析数据」。导出包含整批样本、证据、抽样和标注，不受当前筛选影响；冬日、奔奔分别导出。']
+    ['导出分析','负责人或已获导出权限的同事，在对应产品、对应期次的「质检明细」点「导出整批（Excel）」。本机和云上均可导出，包含整批样本、证据、抽样、标注和修改记录，不受当前筛选影响；冬日、奔奔分别导出。']
   ];
   box.append(h('h3',null,'每周怎么操作'),h('div',{class:'overflow'},h('table',null,h('thead',null,h('tr',null,h('th',null,'步骤'),h('th',null,'操作'))),h('tbody',null,rows.map(([a,b])=>h('tr',null,h('td',null,a),h('td',null,b)))))),
     h('h3',{class:'space'},isBB()?'奔奔证据怎么看':'冬日证据怎么看'),
@@ -1193,17 +1525,53 @@ function fbText(team){
     list.forEach((c,i)=>{const l=labOf(c);const v=vOf(c);const xx=xText(c);lines.push((i+1)+'. 举报 '+c.rid+'｜'+c.rt+'｜'+(xx.length>30?xx.slice(0,30)+'…':xx)+'｜处理：'+c.huAct+(v.X?' → 应为：'+v.X:'')+(l.notes?'｜'+l.notes.replace(/\s+/g,' '):''));});});
   return lines.join('\n');
 }
-function copyText(t){const done=()=>{const m=$('fbMsg');if(m)m.textContent='已复制，可以直接发到群里';};const fallback=()=>{const ta=$('fbText');if(ta&&ta.select){ta.select();try{document.execCommand('copy');}catch(e){}}done();};try{if(typeof navigator!=='undefined'&&navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,fallback);return;}}catch(e){}fallback();}
+async function copyText(t,targetId='fbText'){
+  let copied=false;try{if(typeof navigator!=='undefined'&&navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(String(t));copied=true;}}catch(e){}
+  if(!copied){const temp=h('textarea',{readonly:true,style:'position:fixed;left:-9999px;top:0;opacity:0'});temp.value=String(t);document.body.append(temp);try{temp.focus();temp.select();copied=typeof document.execCommand==='function'&&document.execCommand('copy')===true;}catch(e){}temp.remove();}
+  if(!copied){const ta=$(targetId);if(ta){const parent=ta.parentElement||ta.parent;if(parent&&parent.tagName==='DETAILS')parent.open=true;if(ta.focus)ta.focus();if(ta.select)ta.select();}}
+  if(targetId==='fbText'||targetId==='fbShareLink'){const m=$('fbMsg');if(m)m.textContent=copied?'已复制，可以直接发到群里':'复制未成功，请在展开的文本框内手动复制';}
+  return copied;
+}
+const FB={pending:{},messages:{},links:{},status:{},busy:{}};
+const feedbackKey=t=>String(B().periodId||S.batch)+'|'+t;
+function markTeamSent(t){
+  if(!isLead())return;const key=S.batch+'|'+t;if(FB.pending[key])return;
+  const value=S.sent[key]?'':now().slice(5);FB.pending[key]=true;FB.messages[key]='正在保存发送状态…';renderFb();
+  persist('/api/sent',{key,value},()=>{S.sent[key]=value;delete FB.pending[key];FB.messages[key]=value?'已保存“已发送”':'已撤回“已发送”';renderFb();renderQc();renderNav();},(err,terminal)=>{if(terminal)delete FB.pending[key];FB.messages[key]=(terminal?'发送状态未改变：':'发送状态尚未保存：')+err;renderFb();});
+}
+async function feedbackRequest(t,create){
+  const periodId=B().periodId;if(!periodId)throw Error('本期尚未建立正式期次');
+  if(CLOUD){if(!BACKEND)throw Error('云上连接未就绪，请刷新页面');return create?BACKEND.teamFeedbackLink(periodId,t):BACKEND.teamFeedbackStatus(periodId,t);}
+  const url='/api/team-feedback'+(create?'/links':'?periodId='+encodeURIComponent(periodId)+'&team='+encodeURIComponent(t));
+  const r=await fetch(url,{method:create?'POST':'GET',credentials:'same-origin',headers:create?{'Content-Type':'application/json','X-CSRF-Token':ME.csrf||'','X-Data-Epoch':(DATA.app||{}).dataEpoch||''}:{},...(create?{body:JSON.stringify({periodId,team:t})}:{})});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'团队反馈未能读取，请重试');return j;
+}
+async function createTeamFeedbackLink(t){
+  if(!isLead())return;const key=feedbackKey(t),sentKey=S.batch+'|'+t;if(FB.busy[key])return;
+  if(unsavedWork()){FB.messages[sentKey]='有尚未保存的修改，请先保存或放弃修改后再生成链接';renderFb();return;}
+  FB.busy[key]=true;FB.messages[sentKey]='正在生成团队查看链接…';renderFb();
+  try{const j=await feedbackRequest(t,true);if(!j.link)throw Error(j.error||'团队链接尚未准备好，请刷新后重试');FB.links[key]=j.link;FB.status[key]=j.status;FB.messages[sentKey]='团队查看链接已生成，可复制给本组';}
+  catch(e){FB.messages[sentKey]=e.message||'团队链接生成失败，请重试';}
+  finally{delete FB.busy[key];renderFb();}
+}
+async function refreshTeamFeedback(t){
+  if(!isLead())return;const key=feedbackKey(t),sentKey=S.batch+'|'+t;if(FB.busy[key])return;FB.busy[key]=true;FB.messages[sentKey]='正在读取团队回复…';renderFb();
+  try{FB.status[key]=await feedbackRequest(t,false);FB.messages[sentKey]=FB.status[key].warnings?.length?'部分回复未成功读取，请重试':FB.status[key].generated?'团队回复已更新':'尚未生成本组团队查看链接';}
+  catch(e){FB.messages[sentKey]=e.message||'团队回复读取失败，请重试';}
+  finally{delete FB.busy[key];renderFb();}
+}
 function renderFb(){
   const p=clear($('fbPanel'));p.hidden=isNew()||!isLead();if(p.hidden)return;
-  const b=B();const t=S.fbTeam;const cs=batchCases().filter(c=>c.team===t);const st=sampleStats(cs);const ps=problemsOf(t);const key=S.batch+'|'+t;const sent=S.sent[key];
+  const b=B();const t=S.fbTeam;const cs=batchCases().filter(c=>c.team===t);const st=sampleStats(cs);const ps=problemsOf(t);const key=S.batch+'|'+t;const sent=S.sent[key],fkey=feedbackKey(t),busy=!!FB.busy[fkey];const feedback=FB.status[fkey]||DATA.teamFeedback?.entries?.[fkey]?.status;
   p.append(mk('新增：看完返给团队',false,true));
   const seg=h('div',{class:'segw'});TEAMS.forEach(x=>seg.append(h('button',{type:'button',class:S.fbTeam===x?'on':'',onclick:()=>{S.fbTeam=x;renderFb();}},tn(x)+'（'+problemsOf(x).length+'）')));
   p.append(h('div',{class:'panel-head'},h('h2',null,'团队反馈'),seg));
   p.append(h('div',{class:'flow'},h('span',{class:'st on'},'质检'),h('span',null,'→'),h('span',{class:'st'+(sent?' on':'')},sent?'已发给团队 '+sent:'发给团队'),h('span',null,'→'),h('span',{class:'st'},'团队确认 / 有异议')));
   if(!st.lab){p.append(h('p',{class:'muted space'},'暂未质检'));return;}
   const text=fbText(t);const ta=h('textarea',{class:'copybox',id:'fbText',readonly:true});ta.value=text;
-  p.append(h('div',{class:'panel-head space'},h('div',null,h('b',null,tn(t)),h('span',{class:'muted',style:'margin-left:10px'},'已质检 '+st.lab+' 条 · 需调整 '+ps.length+' 条'+(st.done?'（抽检里占 '+pct1(ps.length,st.done)+'）':'')+' · 涉及 '+new Set(ps.map(c=>c.h)).size+' 人')),h('div',{class:'pager',style:'margin:0'},h('div',null,h('button',{type:'button',class:'primary',id:'fbCopy',onclick:()=>copyText(text)},'复制给团队'),h('button',{type:'button',id:'fbExport',onclick:()=>exportTeam(t)},'导出本组明细（CSV）'),h('button',{type:'button',disabled:true,title:'下一步接质检中心团队复议那套：团队只看到本组的问题，可以逐条认可或提异议'},'生成团队查看链接'),h('button',{type:'button',id:'fbSent',onclick:()=>{S.sent[key]=sent?'':now().slice(5);persist('/api/sent',{key,value:S.sent[key]});renderFb();renderQc();renderNav();}},sent?'撤回“已发送”':'标记已发送'),h('span',{class:'asg-msg',id:'fbMsg'})))));
+  p.append(h('div',{class:'panel-head space'},h('div',null,h('b',null,tn(t)),h('span',{class:'muted',style:'margin-left:10px'},'已质检 '+st.lab+' 条 · 需调整 '+ps.length+' 条'+(st.done?'（抽检里占 '+pct1(ps.length,st.done)+'）':'')+' · 涉及 '+new Set(ps.map(c=>c.h)).size+' 人')),h('div',{class:'pager',style:'margin:0'},h('div',null,h('button',{type:'button',class:'primary',id:'fbCopy',onclick:()=>copyText(text)},'复制给团队'),h('button',{type:'button',id:'fbExport',onclick:()=>exportTeam(t)},'导出本组明细（Excel）'),h('button',{type:'button',id:'fbLink',disabled:busy||!ps.length,onclick:()=>createTeamFeedbackLink(t)},busy?'正在处理…':'生成团队查看链接'),h('button',{type:'button',id:'fbRefresh',disabled:busy,onclick:()=>refreshTeamFeedback(t)},'刷新团队回复'),h('button',{type:'button',id:'fbSent',disabled:!!FB.pending[key],onclick:()=>markTeamSent(t)},FB.pending[key]?'正在保存…':sent?'撤回“已发送”':'标记已发送'),h('span',{class:'asg-msg',id:'fbMsg'},FB.messages[key]||'')))));
+  if(FB.links[fkey]){const link=h('textarea',{class:'copybox',id:'fbShareLink',readonly:true,rows:2});link.value=FB.links[fkey];p.append(h('details',{class:'plain',open:true},h('summary',null,'本组团队查看链接'),link,h('button',{type:'button',id:'fbLinkCopy',onclick:()=>copyText(FB.links[fkey],'fbShareLink')},'复制团队查看链接')));}
+  if(feedback?.generated){const f=feedback.counts||{};p.append(h('div',{class:'tagline space'},tag('已认可 '+(f.confirmed||0),'normal'),tag('有异议 '+(f.disputed||0),'red'),tag('待反馈 '+(f.pending||0),'warn'),f.needsReview?tag('内容已更新待重核 '+f.needsReview,'warn'):null));const replies=h('tbody');(feedback.items||[]).forEach(r=>replies.append(h('tr',null,h('td',null,r.reportId),h('td',null,r.stale?'质检内容已更新，待重新反馈':r.status),h('td',null,r.note||'—'),h('td',null,r.by||''),h('td',null,new Date(Number(r.at)+8*3600e3).toISOString().slice(0,16).replace('T',' ')))));if(replies.firstChild)p.append(h('div',{class:'overflow'},h('table',null,h('thead',null,h('tr',null,['举报','团队意见','反馈说明','反馈人','反馈时间'].map(x=>h('th',null,x)))),replies)));}
   p.append(h('details',{class:'plain'},h('summary',null,'发给团队的文字（复制前可以先看一眼）'),ta));
   count(ps.map(c=>c.h)).forEach(([hn,n])=>{const list=ps.filter(c=>c.h===hn);const all=sampleStats(cs.filter(c=>c.h===hn));const tags=count(list.flatMap(kProbs));
     const m=h('div',{class:'member'});
@@ -1233,7 +1601,7 @@ function renderAdmin(){
     ['一致样本','同一份导出','开新一批时和差异样本一起抽，差异 : 一致按抽检设置',[can()]],
     teamSource('dr'),
     ['应处理为、分类、客服问题、AI 问题、说明','同事标注','标注时',[can()]],
-    ['已发给团队','负责人点「标记已发送」','发群后',[can(),' 团队确认 / 有异议要接团队复议链接']]];
+    ['已发给团队','负责人点「标记已发送」','自行发群后标记；保存成功才更新状态',[can(),' 点击「生成团队查看链接」，团队逐条认可或说明异议；负责人点「刷新团队回复」回收']]];
   b5.append(h('div',{class:'overflow'},h('table',null,h('thead',null,h('tr',null,h('th',null,'页面上的'),h('th',null,'从哪来'),h('th',null,'正式版怎么取'),h('th',null,'现在'))),h('tbody',null,srcRows.map(x=>h('tr',null,h('td',null,x[0]),h('td',null,x[1]),h('td',null,x[2]),h('td',null,x[3])))))));
   const mt=rosterModule();
   const [m2,b2]=module('分类',false,mk('改动',true));m2.id='catsModule';
@@ -1331,7 +1699,7 @@ function cloudModule(){
   const msg='【举报质检】质检在这个链接里，用统一账号登录就能标（负责人电脑关着也能用）：\n'+(cs.link||'');
   b.append(kv([['状态',cs.error?h('span',{class:'tag red'},'出错：'+cs.error):tag('开着','normal')],['最近发布',(cs.lastPublish||'还没有')+(cs.pendingRev?' · 有新改动，2 分钟内自动发布':'')],['最近收回',cs.lastCollect||'还没有'],['链接有效到',cs.linkUntil?fmtDay(cs.linkUntil):'—'],['云上样本',fmt(cs.cases)+' 条']]));
   const ta=h('textarea',{class:'copybox',id:'cloudMsg',readonly:true});ta.value=msg;
-  b.append(h('div',{class:'form-row space'},h('button',{type:'button',class:'primary',id:'cloudCopy',disabled:!cs.link,onclick:()=>{copyText(msg);CLD.msg='已复制，发到群里就行';renderAdmin();const mm=$('cloudModule');if(mm)mm.open=true;}},'复制发群消息'),h('button',{type:'button',id:'cloudPublish',onclick:()=>cloudAct('/api/cloud/publish','发布')},'现在发布'),h('button',{type:'button',class:'danger-text',id:'cloudRotate',onclick:()=>{if(typeof confirm==='function'&&!confirm('换一个链接以后，旧链接马上打不开，要把新链接重新发到群里。确定换吗？'))return;cloudAct('/api/cloud/rotate','换链接');}},'换一个链接'),CLD.msg?h('span',{class:'asg-msg',id:'cloudMsgLine'},CLD.msg):null));
+  b.append(h('div',{class:'form-row space'},h('button',{type:'button',class:'primary',id:'cloudCopy',disabled:!cs.link,onclick:async()=>{const copied=await copyText(msg,'cloudMsg');CLD.msg=copied?'已复制，发到群里就行':'复制未成功，请展开“发群的文字”手动复制';renderAdmin();const mm=$('cloudModule');if(mm)mm.open=true;if(!copied){const ta=$('cloudMsg'),parent=ta&&(ta.parentElement||ta.parent);if(parent)parent.open=true;if(ta&&ta.select)ta.select();}}},'复制发群消息'),h('button',{type:'button',id:'cloudPublish',onclick:()=>cloudAct('/api/cloud/publish','发布')},'现在发布'),h('button',{type:'button',class:'danger-text',id:'cloudRotate',onclick:()=>{if(typeof confirm==='function'&&!confirm('换一个链接以后，旧链接马上打不开，要把新链接重新发到群里。确定换吗？'))return;cloudAct('/api/cloud/rotate','换链接');}},'换一个链接'),CLD.msg?h('span',{class:'asg-msg',id:'cloudMsgLine'},CLD.msg):null));
   b.append(h('details',{class:'plain'},h('summary',null,'发群的文字'),ta));
   return m;}
 /* 两个产品共用团队名册，各自只抽已绑定团队的成员。 */
@@ -1777,7 +2145,7 @@ function undoDetailSave(){
  persist('/api/labels',{items:[item]},j=>{if(previous){previous.by=S.me;previous.at=j.at||now();S.labels[u.id]=previous;}else delete S.labels[u.id];S.assign[u.id]=assign;S.audit[u.id].push({at:j.at||now(),by:S.me,text:item.audit});S.draft[u.id]=cloneLabel(u.before);S.detailSaving=null;S.detailUndo=null;S.detailLast=null;afterLabels();openDetail(u.id,true);renderDetailUndo();flash('已撤销上一笔保存，下一条草稿仍保留');},(err,terminal)=>{if(terminal){S.detailSaving=null;S.detailUndo=null;renderMark(current());}flash('撤销未成功：'+err,true);});
  return true;
 }
-function renderDetailUndo(){const bar=$('detailUndo');if(!bar)return;const u=S.detailUndo,can=u&&u.expires>Date.now();bar.hidden=!S.detailLast;if(bar.hidden)return;$('detailUndoText').textContent=can?'上一条已保存 · '+Math.ceil((u.expires-Date.now())/1000)+' 秒内可撤销':'上一条已保存 · 可打开修改';$('detailUndoBtn').hidden=!can;$('detailReviewBtn').hidden=!!can;$('detailUndoBtn').disabled=!!S.detailSaving;$('detailReviewBtn').disabled=!!S.detailSaving;}
+function renderDetailUndo(){const bar=$('detailUndo');if(!bar)return;const u=S.detailUndo,can=u&&u.expires>Date.now();bar.hidden=!S.detailLast;if(bar.hidden)return;$('detailUndoText').textContent=can?'上一条已保存 · '+Math.ceil((u.expires-Date.now())/1000)+' 秒内可撤销':'上一条已保存 · 可打开修改';$('detailUndoBtn').hidden=!can;$('detailReviewBtn').hidden=!!can;$('detailUndoBtn').disabled=!!S.detailSaving;$('detailReviewBtn').disabled=!!S.detailSaving;if(window.RQFloatingPanel)window.RQFloatingPanel.attach(bar,{handle:$('detailUndoText')});}
 function renderBody(c){if(isBBc(c))renderBodyBB(c);else if(c.p==='new')renderBodyNew(c);else renderBodyOld(c);$('dBody').append(annotationAudit(c));}
 /* 奔奔的详情：举报原文与处理 → GM 原聊天 → 客服引用 → 同组 → 基本信息（没有 AI 的三块） */
 function renderBodyBB(c){
@@ -2050,13 +2418,20 @@ function locate(c,e,kind){
 
 /* ---------- 导出 ---------- */
 function csvCell(v){v=v==null?'':String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
-function download(name,head,rows){const lines=[head.map(csvCell).join(',')].concat(rows.map(r=>r.map(csvCell).join(',')));const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});const a=h('a',{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
-function exportAnalysis(){
-  if(!isLead()||CLOUD||!B().periodId)return;
+function downloadBytes(name,bytes){const blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});const a=h('a',{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);}
+function download(name,head,rows){if(!canExport())return;downloadBytes(name.replace(/\.csv$/i,'.xlsx'),window.RQExcel.buildWorkbook([{name:'明细',headers:head,rows}]));}
+async function exportAnalysis(){
+  if(!canExport()||!B().periodId||S.exportBusy)return;
   if(unsavedWork()){S.bulkMsg='有尚未保存的修改，请先保存或放弃修改后再导出';renderRecords();return;}
-  const a=h('a',{href:'/api/periods/'+B().periodId+'/analysis',download:'举报质检_'+PNAME[prod()]+'_'+B().name+'_整批分析数据.json'});document.body.append(a);a.click();setTimeout(()=>a.remove(),500);
+  const b=B(),name='举报质检_'+PNAME[prod()]+'_'+b.name+'_整批分析.xlsx';
+  if(!CLOUD){const a=h('a',{href:'/api/periods/'+b.periodId+'/analysis.xlsx',download:name});document.body.append(a);a.click();setTimeout(()=>a.remove(),1000);return;}
+  S.exportBusy=true;S.bulkMsg='正在获取最新已保存标注并生成 Excel…';renderHero();renderRecords();
+  try{const pkg=await BACKEND.analysis(b.periodId);if(unsavedWork())throw new Error('有尚未保存的修改，请先保存或放弃修改后再导出');const bytes=await window.RQExcel.buildAnalysisWorkbookAsync(pkg,{caseViews:pkg.caseViews||DATA.cases});if(unsavedWork())throw new Error('有尚未保存的修改，请先保存或放弃修改后再导出');downloadBytes(name,bytes);S.bulkMsg='Excel 已生成，包含该期全部样本、证据、标注与修改记录';}
+  catch(e){S.bulkMsg='导出失败：'+((e&&e.message)||'请稍后重试');}
+  finally{S.exportBusy=false;renderHero();renderRecords();}
 }
 function exportCsv(){
+  if(!canExport())return;
   if(isBB()){exportCsvBB();return;}
   const head=['产品','批次','样本类型','序号','举报ID','UID','团队','处理客服','发言时间','举报时间','AI检测时间','客服处理时间','渠道','举报类型','举报内容','AI动作','AI原始建议','AI程度','AI理由','命中规则','规则说明','AI引用证据（逐句·GM状态）','客服引用（逐句·GM状态）','客服处理','客服原始结果','执行结果','执行异常','客服反馈原因','系统预判·差异出在','系统预判·依据','系统预判·建议分类','分配给','标注分类','应处理为','客服判定','AI判定','客服问题','AI问题','原因分类','补充说明','标注人','标注时间'];
   const quotes=(c,items,kind)=>items.map((e,i)=>{
@@ -2067,11 +2442,25 @@ function exportCsv(){
   download('举报处理质检_无尽冬日_'+B().name.replace(/[ ·～]/g,'')+'_明细.csv',head,filtered().map(c=>{const l=S.labels[c.id]||{};const v=vOf(c);const rt=c.p==='new'?(c.ai.rules||[]).map(r=>r.id+'：'+(r.cond||'').replace(/\n/g,' ')).join('；'):(c.ai.ruleTxt||'');return ['无尽冬日',B().name,c.same?'一致':'差异',c.seq,c.rid,c.uid,c.team?tn(c.team):'',c.h||'',c.speak||'',c.rt,c.dt||'',c.ht,c.ch,c.ty,c.x,c.aiAct,c.aiRaw,c.ai.grade,c.ai.reason,(c.ai.rules||[]).map(r=>r.id).join('、'),rt,quotes(c,c.ev,'ai'),quotes(c,c.kq||[],'kf'),c.huAct,c.huRaw,c.hu.exec||'',c.hu.executionError||'',c.hu.fb||'',c.pre.layer,c.pre.why,preCat(c),S.assign[c.id]||'',l.cat||'',v?v.X:'',v?v.k:'',v?v.a:'',kProbs(c).join('、'),(l.a||[]).join('、'),(l.reasons||[]).join('、'),l.notes||'',l.by||'',l.at||''];}));
 }
 function exportCsvBB(){
+  if(!canExport())return;
   const head=['产品','批次','序号','类型','举报ID','UID','团队','处理客服','发言时间','举报时间','客服处理时间','渠道','举报类型','被举报人充值','举报内容','被举报昵称（举报时）','客服引用（逐句·GM状态）','客服处理','客服原始结果','执行结果','分配给','标注','应处理为','客服判定','客服问题','原因分类','补充说明','标注人','标注时间'];
   const stx=e=>e.s==='m'?'变星':(e.s==='p'?'正常发出':'');
   download('举报处理质检_奔奔王国_'+B().name+'_明细.csv',head,filtered().map(c=>{const l=S.labels[c.id]||{};const v=vOf(c);return ['奔奔王国',B().name,c.seq,KINDS[kindOf(c)],c.rid,c.uid,c.team?tn(c.team):'',c.h||'',c.speak||'',c.rt,c.ht,c.ch,c.ty,c.amt==null?'':Math.round(c.amt),c.x,c.nick||'',(c.kq||[]).map((e,i)=>(i+1)+'. '+e.x+(stx(e)?'（'+stx(e)+'）':'')).join('\n'),c.huAct,c.huRaw,c.hu.exec||'',S.assign[c.id]||'',l.cat||'',v?v.X:'',v?v.k:'',kProbs(c).join('、'),(l.reasons||[]).join('、'),l.notes||'',l.by||'',l.at||''];}));
 }
-function exportTeam(t){download('举报处理质检反馈_'+PNAME[prod()]+'_'+tn(t)+'_'+B().name.replace(/[ ·～]/g,'')+'.csv',['团队','客服','举报ID','举报时间','客服处理时间','举报原文','客服处理','应处理为','客服问题','说明','质检','质检时间'],problemsOf(t).map(c=>{const l=labOf(c);const v=vOf(c);return [tn(c.team),c.h,c.rid,c.rt,c.ht,c.x,c.huRaw,v.X,kProbs(c).join('、'),l.notes,l.by,l.at];}));}
+function exportTeam(t){
+  const message=text=>{const m=$('fbMsg');if(m)m.textContent=text;};
+  if(unsavedWork()){message('有尚未保存的修改，请先保存或放弃修改后再导出');return;}
+  try{
+    if(!window.RQExcel)throw Error('Excel导出组件未加载，请刷新页面');
+    const list=problemsOf(t),st=sampleStats(batchCases().filter(c=>c.team===t)),feedback=FB.status[feedbackKey(t)]||DATA.teamFeedback?.entries?.[feedbackKey(t)]?.status;
+    const quote=xs=>(xs||[]).map((e,i)=>(i+1)+'. '+(e.x||e.t||'')).join('\n');
+    const headers=['产品','期次','团队','处理客服','举报ID','UID','举报时间','客服处理时间','举报时被举报者充值（元）','举报类型','被举报内容','被举报昵称（举报时）','AI处理建议','AI建议原文','AI严重等级','AI理由','AI引用证据','客服引用证据','客服处理动作','客服原始结果','实际处罚结果','执行异常','应处理为','客服判定','AI判定','客服问题','原因分类','补充说明','标注人','标注时间','分配给','团队意见','团队反馈说明','团队反馈人','团队反馈时间'];
+    const rows=list.map(c=>{const l=labOf(c),v=vOf(c),r=feedback?.items?.find(x=>x.caseId===c.id);return[PNAME[prod()],B().name,tn(c.team),c.h,String(c.rid||''),String(c.uid||''),c.rt,c.ht,c.amt==null?'':c.amt,KINDS[kindOf(c)],c.x,c.nick||'',isBB()?'':c.aiAct,isBB()?'':c.aiRaw,isBB()?'':c.ai?.grade||'',isBB()?'':c.ai?.reason||'',isBB()?'':quote(c.ev),quote(c.kq),c.huAct,c.huRaw,c.hu?.exec||'',c.hu?.executionError||'',v.X,v.k,v.a,kProbs(c).join('、'),(l.reasons||[]).join('、'),l.notes||'',l.by||'',l.at||'',S.assign[c.id]||'',r?(r.stale?'内容已更新，需重新反馈；原意见：':'')+r.status:'未反馈',r?.note||'',r?.by||'',r?.at?new Date(Number(r.at)+8*3600e3).toISOString().slice(0,16).replace('T',' '):''];});
+    const summary=[['产品',PNAME[prod()]],['期次',B().name],['团队',tn(t)],['已质检样本',st.lab],['已定论样本',st.done],['待定样本',st.lab-st.done],['需调整样本',list.length],['涉及客服人数',new Set(list.map(c=>c.h)).size],['导出范围','本产品、本期、本团队需调整的已标注记录；不受质检明细搜索或筛选影响'],['比例口径','样本反馈不代表全量AI人工不一致率，整体不一致率请看整批分析Excel中的全量统计']];
+    window.RQExcel.downloadWorkbook('举报处理质检反馈_'+PNAME[prod()]+'_'+tn(t)+'_'+B().name.replace(/[ ·～]/g,'')+'.xlsx',[{name:'反馈明细',headers,rows},{name:'反馈汇总',headers:['项目','内容'],rows:summary}]);
+    message('Excel已导出，共 '+list.length+' 条需调整记录');
+  }catch(e){message(e.message||'Excel导出失败，请重试');}
+}
 
 /* ---------- 事件 ---------- */
 $('search').addEventListener('input',e=>{S.f.q=e.target.value;S.page=1;renderRecords();renderAssign();});
@@ -2128,12 +2517,13 @@ renderAll();syncBadge();
 
 </script>
 <script>
-/* 云上页面 0.3.19 */
+/* 云上页面 0.3.20 */
 // 云上页面的启动：从链接 # 后面拿钥匙 → 统一登录 → 读腾讯云存储里的 index.bin / data.bin（浏览器里解密、解压）→ 叠上同事在云上的改动
 // → 交给同一份 Demo 页面（page.js）。页面上的保存写成加密条目放回云上；每 20 秒列一次目录拉同事的改动。
 // 负责人电脑开着时会把云上的改动收进库；电脑关着也不影响这里看、标。
 (function () {
   'use strict';
+  if (window.RQ_TEAM_FEEDBACK_ACTIVE) return;
   const CFG = Object.assign({ bucket: 'qc-review-1447704904', region: 'ap-guangzhou', indexMs: 120000, gateway: null, histMax: 60, loginHours: 12 }, window.RQ_TEST_CONFIG || {});
   const COS = CFG.cosBase || ('https://' + CFG.bucket + '.cos.' + CFG.region + '.myqcloud.com');
   const te = new TextEncoder(), td = new TextDecoder();
@@ -2177,11 +2567,11 @@ renderAll();syncBadge();
       throw Object.assign(new Error(clearedMessage), { status: 409 });
     }
   }
-  function eventsPrefix() {
-    const epoch = epochOf(IDX);
+  function eventsPrefix(index = IDX) {
+    const epoch = epochOf(index);
     const expected = P + 'ev/' + (epoch ? epoch + '/' : '');
-    if ((epoch && !/^[A-Za-z0-9_-]{1,100}$/.test(epoch)) || (IDX.eventsPrefix && IDX.eventsPrefix !== expected)) throw new Error('云上数据范围不正确，请刷新页面。');
-    return IDX.eventsPrefix || expected;
+    if ((epoch && !/^[A-Za-z0-9_-]{1,100}$/.test(epoch)) || (index.eventsPrefix && index.eventsPrefix !== expected)) throw new Error('云上数据范围不正确，请刷新页面。');
+    return index.eventsPrefix || expected;
   }
   const etags = new Map(), objs = new Map(), mine = new Set();
   let base = null; // 快照里的标注时间、修改记录编号（用来判断云上的条目是不是已经收进库了）
@@ -2202,6 +2592,30 @@ renderAll();syncBadge();
       if (DATA && epochOf(DATA.app) !== epochOf(IDX)) { try { requireCurrentEpoch(); } catch { /* 提示刷新并阻止旧页面保存。 */ } }
     }
     return r.status;
+  }
+  const emailOf = value => String(value || '').trim().toLowerCase();
+  function roleIn(D, email) {
+    const em = emailOf(email), user = (D.users || []).find(u => emailOf(u.email) === em);
+    if (user && (user.active === false || user.active === 0)) return 'off';
+    if (em && ((D.app || {}).admins || []).some(e => emailOf(e) === em)) return 'admin';
+    return user ? user.role : 'reviewer';
+  }
+  function mayExport(D, email) {
+    const role = roleIn(D, email);
+    return role === 'admin' || role === 'reviewer' && ((D.app || {}).exportEmails || []).some(e => emailOf(e) === emailOf(email));
+  }
+  // 每次导出、获取团队反馈链接都重新取云端快照；网络失败时不能悄悄返回旧数据。
+  async function latestSnapshot() {
+    requireCurrentEpoch();
+    if (await loadIndex() !== 200) throw new Error('读取云端最新数据失败，请稍后重试');
+    requireCurrentEpoch();
+    const index = IDX;
+    const r = await getBin(url(P + 'data.bin', index.get.t, index.get.data), P + 'data.bin');
+    if (r.status !== 200) throw new Error('读取云端最新数据失败（' + r.status + '），请稍后重试');
+    const data = JSON.parse(td.decode(await gunzip(r.bytes)));
+    if (epochOf(data.app) !== epochOf(index)) throw Object.assign(new Error(clearedMessage), { status: 409 });
+    requireCurrentEpoch();
+    return { data, index };
   }
 
   // ---------- 登录：统一登录（和质检中心同一套），在浏览器里向登录网关复核身份 ----------
@@ -2264,24 +2678,26 @@ renderAll();syncBadge();
     for (const e of (obj && obj.hist || []).filter(e => e && e.eid && e.ui).sort((a, b) => a.ts - b.ts)) if (Number(e.ts) > t) { ui = Object.assign({}, ui, e.ui); t = Number(e.ts); }
     return ui;
   }
-  const objName = key => { const prefix = eventsPrefix(); if (!key.startsWith(prefix)) return ''; const n = key.slice(prefix.length).replace(/\.bin$/, ''); return /^c\d+$/.test(n) || n === 'sent' || n === 'ui' ? n : ''; };
-  async function listChanged() {
+  const objName = (key, index = IDX) => { const prefix = eventsPrefix(index); if (!key.startsWith(prefix)) return ''; const n = key.slice(prefix.length).replace(/\.bin$/, ''); return /^c\d+$/.test(n) || n === 'sent' || n === 'ui' ? n : ''; };
+  async function listChanged({ strict = false, index = IDX, objects = objs } = {}) {
     requireCurrentEpoch();
-    const r = await fetch(url('', IDX.get.t, IDX.get.list, eventsPrefix()), { cache: 'no-store' });
-    if (r.status === 403) { await loadIndex(); return []; }
+    const r = await fetch(url('', index.get.t, index.get.list, eventsPrefix(index)), { cache: 'no-store' });
+    if (r.status === 403 && !strict) { await loadIndex(); return []; }
     requireCurrentEpoch();
     if (r.status !== 200) throw new Error('列云上改动没成功（' + r.status + '）');
     const xml = await r.text();
+    if (strict && /<IsTruncated>true<\/IsTruncated>/.test(xml)) throw new Error('云端改动未读取完整，请刷新后重试导出');
     const items = [...xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)].map(m => ({ key: unxml(xtag(m[1], 'Key')), etag: unxml(xtag(m[1], 'ETag')).replace(/"/g, '') }));
-    const todo = items.filter(o => { o.name = objName(o.key); return o.name && etags.get(o.name) !== o.etag; });
+    const todo = items.filter(o => { o.name = objName(o.key, index); return o.name && (strict || etags.get(o.name) !== o.etag); });
     const got = [];
     for (let i = 0; i < todo.length; i += 6) {
       await Promise.all(todo.slice(i, i + 6).map(async o => {
-        const sig = o.name === 'sent' ? IDX.get.sent : o.name === 'ui' ? IDX.get.ui : IDX.get.ev[o.name];
-        if (!sig) return;
-        let b; try { b = await getJson(url(o.key, IDX.get.t, sig), o.key); } catch { return; }
-        if (b.status !== 200) return;
-        etags.set(o.name, o.etag); objs.set(o.name, b.data);
+        const sig = o.name === 'sent' ? index.get.sent : o.name === 'ui' ? index.get.ui : index.get.ev[o.name];
+        if (!sig) { if (strict) throw new Error('云端改动缺少读取权限，请刷新后重试导出'); return; }
+        let b; try { b = await getJson(url(o.key, index.get.t, sig), o.key); } catch (e) { if (strict) throw new Error('读取最新云端改动失败，请稍后重试'); return; }
+        if (b.status !== 200) { if (strict) throw new Error('读取最新云端改动失败（' + b.status + '），请稍后重试'); return; }
+        if (strict && (!b.data || !Array.isArray(b.data.hist) || b.data.id !== o.name)) throw new Error('云端改动格式异常，请稍后重试');
+        if (!strict) etags.set(o.name, b.etag || o.etag); objects.set(o.name, b.data);
         if (!mine.has(o.etag)) got.push(o.name);
       }));
     }
@@ -2312,10 +2728,92 @@ renderAll();syncBadge();
     if (etag) { mine.add(etag); etags.set(name, etag); }
     objs.set(name, obj);
   }
+  function checkedAnalysisLabel(value) {
+    if (!value || typeof value !== 'object') return null;
+    const text = (v, max) => { const s = String(v == null ? '' : v); if (s.length > max) throw new Error('标注内容格式不正确'); return s; };
+    const strings = value => { if (!Array.isArray(value || []) || (value || []).length > 30) throw new Error('标注内容格式不正确'); return (value || []).map(v => text(v, 60)); };
+    try {
+      const cat = text(value.cat, 40).trim(), should = text(value.should, 10);
+      if (!cat || should && !['不处罚', '警告', '处罚', '人工二审'].includes(should)) return null;
+      return { cat, should, notes: text(value.notes, 2000), how: text(value.how, 20), k: strings(value.k), a: strings(value.a), reasons: strings(value.reasons), derived: !!value.derived };
+    } catch { return null; }
+  }
+  function applyAnalysisEvents(pkg, D, objects) {
+    const seen = baseInfo(D).seen;
+    for (const c of pkg.cases) {
+      const id = c.id, history = pkg.audit[id] || (pkg.audit[id] = []), entry = objects.get(id);
+      let label = pkg.labels[id] || null, assign = pkg.assign[id] || null;
+      let labelTs = Number((D.state.ts || {}).labels?.[id]) || Number(label && label.ts) || 0;
+      let assignTs = Number((D.state.ts || {}).assign?.[id]) || Number(assign && assign.ts) || 0;
+      const entries = (entry && Array.isArray(entry.hist) ? entry.hist : []).filter(e => e && typeof e.eid === 'string' && e.eid.length <= 80 && Number.isFinite(Number(e.ts)) && !seen.has(e.eid)).sort((a, b) => Number(a.ts) - Number(b.ts));
+      for (const e of entries) {
+        if (seen.has(e.eid)) continue;
+        seen.add(e.eid);
+        const role = roleIn(D, e.email);
+        if (role === 'off') continue;
+        const ts = Number(e.ts), by = String(e.by || '').slice(0, 60) || '（云上）', at = fmt(ts);
+        const owner = assign && assign.who || '', locked = role !== 'admin' && owner && owner !== by;
+        if (!locked && Object.prototype.hasOwnProperty.call(e, 'label') && ts >= labelTs) {
+          if (!e.label) { label = null; labelTs = ts; }
+          else {
+            const next = checkedAnalysisLabel(e.label);
+            if (next) {
+              if (!Object.prototype.hasOwnProperty.call(e.label, 'reasons')) next.reasons = label && label.cat && label.reasons || [];
+              label = Object.assign(next, { by, at, ts, rev: null }); labelTs = ts;
+            }
+          }
+        }
+        if (!locked && Object.prototype.hasOwnProperty.call(e, 'assign')) {
+          const next = String(e.assign || '').slice(0, 60);
+          const allowed = role === 'admin' || next === owner || !owner && next === by || next === '' && owner === by;
+          if (allowed && ts >= assignTs && next !== owner) { assign = { who: next, by, at, ts, rev: null }; assignTs = ts; }
+        }
+        if (e.text) history.push({ case_id: c.caseId, at, by, text: String(e.text).slice(0, 2000), rev: null, eid: e.eid, ts });
+      }
+      if (label) pkg.labels[id] = label; else delete pkg.labels[id];
+      if (assign) pkg.assign[id] = assign; else delete pkg.assign[id];
+    }
+    const cases = pkg.cases, labeled = cases.filter(c => pkg.labels[c.id]?.cat).length, pending = cases.filter(c => pkg.labels[c.id]?.cat === '待定').length;
+    pkg.counts = Object.assign({}, pkg.counts, { cases: cases.length, difference: cases.filter(c => !c.same && c.product === 'dr').length, consistent: cases.filter(c => c.same).length,
+      labeled, pending, finalized: labeled - pending, unlabeled: cases.length - labeled, assigned: cases.filter(c => pkg.assign[c.id]?.who).length,
+      auditRecords: cases.reduce((n, c) => n + (pkg.audit[c.id] || []).length, 0) });
+    return pkg;
+  }
+  async function latestFeedbackEntry(periodId, team) {
+    const { data } = await latestSnapshot();
+    if (roleIn(data, ME.email) !== 'admin') throw Object.assign(new Error('只有负责人能导出团队反馈'), { status: 403 });
+    const feedback = data.teamFeedback || {}, entry = (feedback.entries || {})[String(periodId) + '|' + String(team || '')];
+    if (!entry || !entry.link) throw new Error(entry && entry.error || feedback.error || '这个团队的反馈链接尚未生成，请稍后重试');
+    if (entry.error) throw new Error(entry.error);
+    return entry;
+  }
   const reply = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
   let changeRev = 0;
   const BACKEND = {
     cloud: true,
+    async analysis(periodId) {
+      const { data, index } = await latestSnapshot();
+      ME.canExport = mayExport(data, ME.email);
+      if (!ME.canExport) throw Object.assign(new Error('当前账号没有导出权限，请联系负责人'), { status: 403 });
+      const original = (data.analysisPackages || {})[String(periodId)];
+      if (!original || original.format !== 'report-qc-analysis' || !Array.isArray(original.cases)) throw new Error('这期完整分析数据尚未发布，请负责人更新后再导出');
+      const objects = new Map();
+      await listChanged({ strict: true, index, objects });
+      if (await loadIndex() !== 200) throw new Error('无法确认云端最新版本，请稍后重试导出');
+      requireCurrentEpoch();
+      if (IDX.sver !== index.sver) throw new Error('云端数据刚有更新，请重试导出');
+      const pkg = JSON.parse(JSON.stringify(original));
+      const caseIds = new Set(pkg.cases.map(c => c.id));
+      pkg.caseViews = (data.cases || []).filter(c => caseIds.has(c.id));
+      pkg.exportedAt = fmt(Date.now()); pkg.exportedBy = ME.name;
+      return applyAnalysisEvents(pkg, data, objects);
+    },
+    async teamFeedbackLink(periodId, team) { return latestFeedbackEntry(periodId, team); },
+    async teamFeedbackStatus(periodId, team) {
+      const entry = await latestFeedbackEntry(periodId, team);
+      if (!window.RQTeamFeedbackClient || !window.RQTeamFeedbackClient.status) throw new Error('团队反馈功能尚未加载，请刷新后重试');
+      return window.RQTeamFeedbackClient.status(entry.link);
+    },
     async post(u, body) {
       const now = Date.now(), who = { by: ME.name, email: ME.email };
       try {
@@ -2374,9 +2872,9 @@ renderAll();syncBadge();
     if (!who) who = await login(gw);
     const users = DATA.users || [];
     const u = users.find(x => String(x.email || '').toLowerCase() === who.email);
-    if (u && u.active === false) { say('这个账号已经被负责人停用。', true); return; }
+    if (u && (u.active === false || u.active === 0)) { say('这个账号已经被负责人停用。', true); return; }
     const admin = ((DATA.app || {}).admins || []).map(x => String(x).toLowerCase()).includes(who.email);
-    ME = { name: (u && u.name) || who.name, email: who.email, admin, role: admin ? 'admin' : 'reviewer', csrf: '', cloud: true };
+    ME = { name: (u && u.name) || who.name, email: who.email, admin, role: admin ? 'admin' : 'reviewer', canExport: mayExport(DATA, who.email), csrf: '', cloud: true };
     say('正在拉同事的改动……');
     base = baseInfo(DATA);
     try { await listChanged(); } catch { /* 拉不到就先用快照，页面会再试 */ }
