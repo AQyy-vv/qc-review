@@ -871,6 +871,7 @@ function compare(actual, expected) {
 function verdict(task, view, label, bb) {
   if (!label || !label.cat) return { should: '', k: '', a: '' };
   if (label.cat === '待定') return { should: '', k: '未定', a: bb ? '' : '未定' };
+  if (label.cat === '双方均可') return { should: '双方均可', k: '对', a: bb ? '' : '对' };
   const ai = first(task.aiClass, task.aiActionClass, view.aiAct), human = first(task.humanClass, task.manualActionClass, view.huAct);
   const kSide = ['人工严格', '人工宽松'].includes(label.cat), aSide = ['AI严格', 'AI宽松', 'AI上下文缺失', 'AI准确，但言论变星了'].includes(label.cat), ok = label.cat === '无异常';
   const should = label.should || (!bb && kSide && ai !== human ? ai : !bb && (aSide || ok) ? human : '');
@@ -916,6 +917,7 @@ function analysisSheets(pkg, options = {}) {
     ['本文件范围', '当前产品、当前期次的整批样本，不受页面筛选影响'], ['整批样本数', pkg.cases.length], ['已标注（含待定）', first(counts.labeled)], ['待定', first(counts.pending)], ['已完成（不含待定）', first(counts.finalized)], ['未标注', first(counts.unlabeled)], ['已分配', first(counts.assigned)],
     ['全量有效比较数', bb ? '奔奔无 AI，不计算 AI 与人工不一致率' : first(summary.valid)], ['全量四动作不一致数', bb ? '' : first(summary.inconsistent)], ['全量四动作不一致率', rate], ['不一致率口径', obj(pkg.metricDefinition).overallInconsistency || '使用全量有效比较数作为分母，不以抽样标注比例代替'], ['标注口径', obj(pkg.metricDefinition).annotations], ['字段为空', '源记录未保存或未取得的字段留空，不把空值改成 0 或无异常'], ['长文本', '超过单元格安全长度的内容在“长文本”表分片保留；按原工作表、单元格、分片序号拼接'], ['完整原始记录', '“完整原始数据”表按分片序号拼接 JSON 片段，可还原本次整批分析包'],
   ];
+  if (pkg.cases.some(c => obj(obj(pkg.labels)[str(c.id)]).cat === '双方均可')) overview.push(['双方均可', bb ? '保留已保存的复核结论，客服判定为“对”；奔奔无 AI，AI 判定留空。' : '复核确认 AI 建议动作与客服实际动作均合理，两方判定均为“对”；“应处理为”显示复核结论，保存的应处理动作为空，原实际动作及全量四动作不一致统计保留。']);
   for (const text of pkg.limitations || []) overview.push(['数据限制', text]);
   const original = chunks(JSON.stringify(pkg));
   return [
@@ -1036,8 +1038,8 @@ const LEAD='负责人';
 /* Demo 里的“改动 / 新增”标记正式版不要了 */
 const mk=()=>document.createTextNode('');
 const tag=(t,cls)=>h('span',{class:'tag'+(cls?' '+cls:'')},t);
-const CAT_GROUPS=[['AI 侧',['AI严格','AI宽松','AI上下文缺失','AI准确，但言论变星了']],['客服侧',['人工严格','人工宽松']],['都没问题',['无异常']],['暂不能定',['其他','待定']]];
-const CAT_DESC={'AI严格':'复核认为AI建议的处理动作过重','AI宽松':'复核认为AI建议的处理动作过轻','人工严格':'复核认为人工实际处理动作过重','人工宽松':'复核认为人工实际处理动作过轻','AI上下文缺失':'AI当时缺少影响处理建议的必要前后文','无异常':'复核认为本例无须归因异常，或动作差异有合理原因','其他':'现有证据或规则不足以明确归因','待定':'暂时不能确认，保存后可继续下一条，后续再复核','AI准确，但言论变星了':'同事自建分类'};
+const CAT_GROUPS=[['AI 侧',['AI严格','AI宽松','AI上下文缺失','AI准确，但言论变星了']],['客服侧',['人工严格','人工宽松']],['都没问题',['无异常','双方均可']],['暂不能定',['其他','待定']]];
+const CAT_DESC={'AI严格':'复核认为AI建议的处理动作过重','AI宽松':'复核认为AI建议的处理动作过轻','人工严格':'复核认为人工实际处理动作过重','人工宽松':'复核认为人工实际处理动作过轻','AI上下文缺失':'AI当时缺少影响处理建议的必要前后文','无异常':'复核认为本例无须归因异常，或动作差异有合理原因','双方均可':'AI建议与客服实际处理都合理，不要求选出唯一处理动作','其他':'现有证据或规则不足以明确归因','待定':'暂时不能确认，保存后可继续下一条，后续再复核','AI准确，但言论变星了':'同事自建分类'};
 const STAR='AI准确，但言论变星了',CAT_K=['人工严格','人工宽松'],CAT_A=['AI严格','AI宽松','AI上下文缺失'];
 const ACTS=['不处罚','警告','处罚','人工二审'];
 const K_TAGS=['去掉变星仍够处罚','没按处罚梯度','标记有误'];
@@ -1052,13 +1054,14 @@ const ROSTER=DATA.roster||{};if(!ROSTER['其他'])ROSTER['其他']=[];const TEAM
 const TEAMS=Object.keys(ROSTER).filter(t=>t!=='其他').concat('其他');
 const REVIEWERS=DATA.reviewers||[];
 const assignedReviewers=()=>[...new Set(REVIEWERS.concat(batchCases().map(c=>S.assign[c.id]).filter(Boolean)))];
-function side(cat){if(CAT_K.includes(cat))return 'k';if(CAT_A.includes(cat))return 'a';if(cat===STAR)return 'star';if(cat==='无异常')return 'ok';if(cat==='其他'||cat==='待定')return 'tbd';return 'x';}
+function side(cat){if(CAT_K.includes(cat))return 'k';if(CAT_A.includes(cat))return 'a';if(cat===STAR)return 'star';if(cat==='无异常'||cat==='双方均可')return 'ok';if(cat==='其他'||cat==='待定')return 'tbd';return 'x';}
 /* 12-15 夜：先定“应处理为”，客服和 AI 对不对都拿它比 */
 const RANK={'不处罚':0,'警告':1,'处罚':2};
 function cmpAct(x,ref){if(!x||!ref)return '';if(x===ref)return '对';if(ref==='人工二审')return '该提二审';if(x==='人工二审')return '不用提二审';return RANK[x]<RANK[ref]?'偏轻':'偏重';}
-function defShould(c,cat){const sd=side(cat);if(sd==='k')return c.aiAct!==c.huAct?c.aiAct:'';if(sd==='a'||sd==='star'||sd==='ok')return c.huAct;return '';}
+function defShould(c,cat){if(cat==='双方均可')return '';const sd=side(cat);if(sd==='k')return c.aiAct!==c.huAct?c.aiAct:'';if(sd==='a'||sd==='star'||sd==='ok')return c.huAct;return '';}
 const A_OF={'AI严格':'偏严','AI宽松':'偏松','AI上下文缺失':'缺上下文'};A_OF[STAR]='算了变星';
 function verdicts(c,cat,should){if(cat==='待定')return {k:'未定',a:isBBc(c)?'':'未定',X:''};
+  if(cat==='双方均可')return {k:'对',a:isBBc(c)?'':'对',X:'双方均可'};
   if(should){const a=isBBc(c)?'':cmpAct(c.aiAct,should);return {k:cmpAct(c.huAct,should)||'未定',a:a==='偏轻'?'偏松':a==='偏重'?'偏严':a||'未定',X:should};}
   if(isBBc(c)){const Y=should||'';return {k:Y?cmpAct(c.huAct,Y):'未定',a:'',X:Y};}
   const sd=side(cat);const X=should||defShould(c,cat);let k,a;
@@ -1164,7 +1167,7 @@ const batchScope=b=>b.sampling&&Array.isArray(b.sampling.roster)&&b.sampling.tea
 function status(c){const l=S.labels[c.id];if(!l)return 'todo';return l.cat==='待定'?'undecided':'done';}
 const ST={todo:['未标',''],undecided:['待定','warn'],done:['已标','normal']};
 const stTag=c=>tag(ST[status(c)][0],ST[status(c)][1]);
-const ACT_CLS={'不处罚':'normal','警告':'warn','处罚':'penalty','人工二审':'review'};
+const ACT_CLS={'不处罚':'normal','警告':'warn','处罚':'penalty','人工二审':'review','双方均可':'normal'};
 const actTag=(a,raw)=>tag(raw||a,ACT_CLS[a]||'');
 const HUMAN_ACT={'不处罚':'未违规','警告':'警告信','处罚':'违规','人工二审':'提交Asana'};
 function humanActTag(c){const e=actTag(c.huAct,HUMAN_ACT[c.huAct]||c.huAct||c.huRaw||'待核对');if(c.huRaw)e.setAttribute('title','原始处理结果：'+c.huRaw);return e;}
@@ -1172,7 +1175,7 @@ function layerCls(l){return '';}
 const layerTag=l=>tag(l,layerCls(l));
 function preCat(c){if(!c.pre.cat)return '';if(c.p!=='new'&&c.pre.layer.indexOf('二审门槛')>=0&&!S.preOn.ershen)return '';if(c.p==='new'&&!S.preOn.qiwei)return '';return c.pre.cat;}
 function visibleFlags(c){return (c.pre.flags||[]).filter(f=>{if(/变星|星号/.test(f)&&f.indexOf('客服引用')!==0&&!S.preOn.star)return false;if(f.indexOf('客服贴了')===0&&!S.preOn.quotes)return false;if(f.indexOf('企微')>=0&&!S.preOn.qiwei)return false;if(f.indexOf('客服引用')===0&&!S.preOn.kqstar)return false;if(f.indexOf('AI 检测晚于')===0&&!S.preOn.aiafter)return false;return true;});}
-function allCats(){return CAT_GROUPS.flatMap(g=>g[1]).concat(S.extraCats);}
+function allCats(){return [...new Set(CAT_GROUPS.flatMap(g=>g[1]).concat(S.extraCats))];}
 function now(){const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());}
 function lagText(s){if(s==null||isNaN(s))return '—';s=Math.max(0,Math.round(s/60));if(s<60)return s+' 分';const hh=Math.floor(s/60),mm=s%60;if(hh<24)return hh+' 时 '+mm+' 分';return Math.floor(hh/24)+' 天 '+(hh%24)+' 时';}
 function count(arr){const m=new Map();arr.forEach(x=>m.set(x,(m.get(x)||0)+1));return [...m.entries()].sort((a,b)=>b[1]-a[1]);}
@@ -1253,7 +1256,7 @@ function renderWeeklyGuide(){
     ['开始处理','点「开始本周处理」。两份来源核齐后一起清洗、筛团队并抽样；默认两产品合计 700 条，冬日 420、奔奔 280。需要 GM 登录时，在弹出的专用窗口登录一次，后续会自动接着处理。'],
     ['核对进度','在「本周抽检」查看阶段、数量和待核对统计。入选后按固定举报 ID 补证据，证据不完整的保留实际状态。完成后点「打开质检平台」，在左上角分别核对两产品的新一期。'],
     ['分配给同事','负责人进入「抽检与分配 → 标注分配」，核对两产品期次，选择同事，点「平均分完」或填写每人条数。核对各人分到的两产品数量后点「分配」。只分未分配的未标样本；同事登录「工作台」，点「开始标注」。'],
-    ['逐条标注','先看举报原文、客服实际处理和证据，再明确选「应处理为」或「待定」。冬日分别判断客服与 AI，奔奔只判断客服。需要说明时点「补充原因」，保存成功后再到下一条；已保存的仍可重新打开修改。'],
+    ['逐条标注','先看举报原文、客服实际处理和证据，再选「应处理为」；冬日的 AI 建议和客服实际处理都合理时，选「双方均可」，客服与 AI 都记为对，不要求选出唯一动作，也不改原始全量动作不一致率。拿不准选「待定」。奔奔只判断客服。需要说明时点「补充原因」，保存成功后再到下一条；已保存的仍可重新打开修改。'],
     ['导出分析','负责人或已获导出权限的同事，在对应产品、对应期次的「质检明细」点「导出整批（Excel）」。本机和云上均可导出，包含整批样本、证据、抽样、标注和修改记录，不受当前筛选影响；冬日、奔奔分别导出。']
   ];
   box.append(h('h3',null,'每周怎么操作'),h('div',{class:'overflow'},h('table',null,h('thead',null,h('tr',null,h('th',null,'步骤'),h('th',null,'操作'))),h('tbody',null,rows.map(([a,b])=>h('tr',null,h('td',null,a),h('td',null,b)))))),
@@ -2051,6 +2054,7 @@ function cloneLabel(x){return x?JSON.parse(JSON.stringify(x)):null;}
 function draftOf(c){const l=labOf(c);if(S.draft[c.id])return S.draft[c.id];return S.draft[c.id]={cat:l?l.cat:'',notes:l?l.notes:'',should:l?(l.should||''):'',shouldTouched:false,autoCat:false,k:l?(l.k||[]).slice():[],a:l?(l.a||[]).slice():[],reasons:l?(l.reasons||[]).slice():[],touched:false};}
 function categoryFor(c,X){return isBBc(c)?(cmpAct(c.huAct,X)==='对'?'客服对':'客服需调整'):(catFromShould(c,X)||'其他');}
 function setShould(c,a){if(S.detailSaving||lockedBy(c))return;const d=draftOf(c);d.should=a;d.shouldTouched=true;d.cat=categoryFor(c,a);d.autoCat=true;d.touched=true;renderMark(c);}
+function setBothAcceptable(c){if(isBBc(c)||S.detailSaving||lockedBy(c))return;const d=draftOf(c);d.cat='双方均可';d.should='';d.shouldTouched=true;d.autoCat=false;d.k=[];d.a=[];d.touched=true;renderMark(c);}
 function setPending(c){if(S.detailSaving||lockedBy(c))return;const d=draftOf(c);d.cat=d.cat==='待定'?'':'待定';d.should='';d.shouldTouched=true;d.touched=true;renderMark(c);}
 function setCat(c,n){const d=draftOf(c);toggle(d.reasons,n);d.touched=true;renderMark(c);}
 function setShouldBB(c,a){setShould(c,a);}
@@ -2070,14 +2074,15 @@ function renderMark(c){
  box.append(annotationStatus(c,d));
  const vt=x=>tag(x||'未定',x==='对'?'normal':!x||x==='未定'?'warn':'penalty');
  const row=h('div',{class:'sub annotation-actions',id:'shouldRow'},h('span',{class:'g'},'应处理为'));
- ACTS.forEach((a,i)=>{const who=[!isBBc(c)&&a===c.aiAct?'AI':'',a===c.huAct?'客服':''].filter(Boolean).join(' · ');row.append(h('button',{type:'button',class:'tagbtn'+(d.should===a&&d.cat!=='待定'?' on':''),'aria-pressed':String(d.should===a&&d.cat!=='待定'),disabled:busy||locked,onclick:()=>setShould(c,a)},a,who?h('small',null,who):null));});
+ ACTS.forEach((a,i)=>{const who=[!isBBc(c)&&a===c.aiAct?'AI':'',a===c.huAct?'客服':''].filter(Boolean).join(' · ');row.append(h('button',{type:'button',class:'tagbtn'+(d.should===a&&d.cat!=='待定'&&d.cat!=='双方均可'?' on':''),'aria-pressed':String(d.should===a&&d.cat!=='待定'&&d.cat!=='双方均可'),disabled:busy||locked,onclick:()=>setShould(c,a)},a,who?h('small',null,who):null));});
+ if(!isBBc(c))row.append(h('button',{type:'button',id:'bothAcceptableBtn',title:'AI建议与客服实际处理都合理',class:'tagbtn'+(d.cat==='双方均可'?' on':''),'aria-pressed':String(d.cat==='双方均可'),disabled:busy||locked,onclick:()=>setBothAcceptable(c)},'双方均可'));
  row.append(h('button',{type:'button',id:'tbdBtn',class:'tagbtn'+(d.cat==='待定'?' on':''),'aria-pressed':String(d.cat==='待定'),disabled:busy||locked,onclick:()=>setPending(c)},'待定'),h('span',{class:'g gap'},'客服'),vt(v.k));
  if(!isBBc(c))row.append(h('span',{class:'g'},'AI'),vt(v.a));box.append(row);
  const notes=h('textarea',{rows:1,id:'notes',placeholder:bad(v.k)?'给团队的说明（会进团队反馈）':'补充说明（选填）','aria-label':'补充说明',disabled:busy||locked,maxlength:2000,oninput:e=>{d.notes=e.target.value;d.touched=true;const status=$('markStatus');if(status)status.textContent='有未保存修改';}});notes.value=d.notes||'';
  const n=(d.reasons||[]).length+d.k.length+d.a.length;
  box.append(h('div',{class:'mark-row annotation-save'},notes,h('button',{type:'button',disabled:busy||locked,onclick:()=>openReasons(c)},'补充原因'+(n?'（'+n+'）':'')),h('button',{type:'button',class:'annotation-fast',disabled:busy||locked||!canQuickCorrect(c),onclick:()=>quickCorrect(c)},'客服动作正确并下一条'),h('button',{type:'button',disabled:busy||locked,onclick:()=>save(c,false)},'保存当前标注'),h('button',{type:'button',class:'primary',disabled:busy||locked,onclick:()=>save(c,true)},'保存并下一条')));
  if(locked)box.append(h('p',{class:'note',id:'lockedNote'},'这条分给了 '+lockedBy(c)+'，只有 '+lockedBy(c)+' 和负责人能改，你这里只能看'));
- const shortcuts=h('details',{class:'plain annotation-shortcuts'},h('summary',null,'快捷键'),h('p',null,'1～4 选动作；0 待定；Ctrl + Enter 保存并下一条；Ctrl + Z 十秒内撤销'));
+ const shortcuts=h('details',{class:'plain annotation-shortcuts'},h('summary',null,'快捷键'),h('p',null,'1～4 选动作；'+(isBBc(c)?'':'5 双方均可；')+'0 待定；Ctrl + Enter 保存并下一条；Ctrl + Z 十秒内撤销'));
  box.append(h('div',{class:'annotation-bottom'},h('div',{class:'msg-line',id:'msgLine',role:'status'}),shortcuts));renderDetailUndo();
 }
 function openReasons(c=current()){if(!c||lockedBy(c)||S.detailSaving)return;S.reasonSettings=null;renderReasons(c);$('reasonDialog').showModal();}
@@ -2118,10 +2123,10 @@ function save(c,next,options={}){
  if(!c||S.detailSaving)return false;const lk=lockedBy(c);if(lk){flash('这条分给了 '+lk+'，只有 '+lk+' 和负责人能改',true);return false;}
  const d=draftOf(c),effective=options.correct?{...d,should:c.huAct,cat:categoryFor(c,c.huAct)}:d;
  if(options.correct&&!canQuickCorrect(c)){flash('证据待补，请先核对证据或标待定',true);return false;}
- const pending=effective.cat==='待定';if(!pending&&!ACTS.includes(effective.should)){flash('请先选择应处理动作，拿不准可选待定',true);return false;}
- const cat=pending?'待定':effective.shouldTouched===false&&labOf(c)&&!options.correct&&effective.cat?effective.cat:categoryFor(c,effective.should);
- const v=verdicts(c,cat,pending?'':effective.should),prev=cloneLabel(labOf(c)),prevAssign=S.assign[c.id]||'',before=cloneLabel(d);
- const rec={cat,notes:effective.notes||'',by:S.me,at:now(),how:options.correct?'快捷确认客服':'选择',should:pending?'':effective.should,k:bad(v.k)?effective.k.slice():[],a:!isBBc(c)&&bad(v.a)?effective.a.slice():[],reasons:(effective.reasons||[]).slice(),derived:false};
+ const pending=effective.cat==='待定',both=effective.cat==='双方均可';if(!pending&&!both&&!ACTS.includes(effective.should)){flash('请先选择应处理动作'+(isBBc(c)?'':'或双方均可')+'，拿不准可选待定',true);return false;}
+ const cat=pending?'待定':both?'双方均可':effective.shouldTouched===false&&labOf(c)&&!options.correct&&effective.cat?effective.cat:categoryFor(c,effective.should);
+ const should=pending||both?'':effective.should,v=verdicts(c,cat,should),prev=cloneLabel(labOf(c)),prevAssign=S.assign[c.id]||'',before=cloneLabel(d);
+ const rec={cat,notes:effective.notes||'',by:S.me,at:now(),how:options.correct?'快捷确认客服':'选择',should,k:bad(v.k)?effective.k.slice():[],a:!isBBc(c)&&bad(v.a)?effective.a.slice():[],reasons:(effective.reasons||[]).slice(),derived:false};
  const text=(prev?'修订：'+prev.cat+' → '+cat:'保存：'+cat)+(rec.should?'；应处理为 '+rec.should:'')+'；客服 '+v.k+(isBBc(c)?'':' · AI '+v.a)+(rec.reasons.length?'；原因 '+rec.reasons.join('、'):'')+(rec.k.length?'；客服问题 '+rec.k.join('、'):'')+(rec.a.length?'；AI 问题 '+rec.a.join('、'):'')+(rec.notes?'；说明：'+rec.notes:'');
  const assign=prevAssign||(!isLead()?S.me:'');
  S.detailSaving={id:c.id};renderMark(c);flash('正在保存…');
@@ -2505,7 +2510,7 @@ $('dAsg').addEventListener('change',e=>{const c=current();if(!c)return;S.assign[
 document.addEventListener('keydown',e=>{if(!$('detail').open||$('reasonDialog').open||$('annotationLeave').open||e.isComposing||S.detailSaving)return;const c=current();if(!c)return;const input=e.target&&(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||e.target.isContentEditable);
   if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();save(c,true);return;}if(input)return;
   if((e.ctrlKey||e.metaKey)&&String(e.key).toLowerCase()==='z'){if(S.detailUndo&&S.detailUndo.expires>Date.now()){e.preventDefault();undoDetailSave();}return;}
-  if(e.ctrlKey||e.metaKey||e.altKey)return;if(/^[1-4]$/.test(e.key)){e.preventDefault();setShould(c,ACTS[Number(e.key)-1]);}else if(e.key==='0'){e.preventDefault();setPending(c);}});
+  if(e.ctrlKey||e.metaKey||e.altKey)return;if(/^[1-4]$/.test(e.key)){e.preventDefault();setShould(c,ACTS[Number(e.key)-1]);}else if(e.key==='5'&&!isBBc(c)){e.preventDefault();setBothAcceptable(c);}else if(e.key==='0'){e.preventDefault();setPending(c);}});
 if(typeof setInterval==='function')setInterval(renderDetailUndo,500);
 window.__app={rosterDiffs,rosterDirty,applyRoster,TEAMS,ROSTER,newVersion,maybeReload,renderDesk,startMine,syncBadge,CLOUD,persist,SYNC,poll,applyChanges,startUpload,NB,markNormal,execShort,S,DATA,renderAll,openDetail,save,current,locate,exportCsv,filtered,status,fbText,doAssign,assignmentRows,assignmentPlan,renderAssign,setSampTab,openAssignment,sampleStats,sampPlan,sampDiffs,switchProd,guardLeave,showView,verdicts,setShould,draftOf,quickCorrect,undoDetailSave,openReasons,setPending,closeReasons,saveReasonSettings,keyEvidenceIndices,cmpCount,gmAwaitingEvidence,fillCmp,fillCtx,fillGm};
 if(!isLead()){S.f.asg=S.me;S.view='desk';}
@@ -2517,7 +2522,7 @@ renderAll();syncBadge();
 
 </script>
 <script>
-/* 云上页面 0.3.20 */
+/* 云上页面 0.3.21 */
 // 云上页面的启动：从链接 # 后面拿钥匙 → 统一登录 → 读腾讯云存储里的 index.bin / data.bin（浏览器里解密、解压）→ 叠上同事在云上的改动
 // → 交给同一份 Demo 页面（page.js）。页面上的保存写成加密条目放回云上；每 20 秒列一次目录拉同事的改动。
 // 负责人电脑开着时会把云上的改动收进库；电脑关着也不影响这里看、标。
@@ -2643,10 +2648,14 @@ renderAll();syncBadge();
   }
 
   // ---------- 叠上云上的改动：快照（负责人电脑上次发布的）+ 云上每张单的条目；条目编号已经在快照里的说明电脑已经收进库了 ----------
+  function canonicalLabel(l) {
+    return l && typeof l === 'object' && String(l.cat || '').trim() === '双方均可'
+      ? Object.assign({}, l, { cat: '双方均可', should: '', k: [], a: [] }) : l;
+  }
   function baseInfo(D) {
     const seen = new Set();
     for (const list of Object.values(D.state.audit || {})) for (const a of list) if (a.eid) seen.add(a.eid);
-    return { seen, ts: D.state.ts || { labels: {}, assign: {}, sent: {} }, audit: D.state.audit || {}, labels: D.state.labels || {}, assign: D.state.assign || {}, sent: D.state.sent || {}, ui: D.state.ui, uiTs: Number(D.state.uiTs) || 0 };
+    return { seen, ts: D.state.ts || { labels: {}, assign: {}, sent: {} }, audit: D.state.audit || {}, labels: Object.fromEntries(Object.entries(D.state.labels || {}).map(([id, l]) => [id, canonicalLabel(l)])), assign: D.state.assign || {}, sent: D.state.sent || {}, ui: D.state.ui, uiTs: Number(D.state.uiTs) || 0 };
   }
   function effectiveCase(id) {
     const obj = objs.get(id);
@@ -2655,7 +2664,7 @@ renderAll();syncBadge();
     const hist = (obj && Array.isArray(obj.hist) ? obj.hist : []).filter(e => e && e.eid && !base.seen.has(e.eid)).sort((a, b) => a.ts - b.ts);
     for (const e of hist) {
       if (Object.prototype.hasOwnProperty.call(e, 'label') && Number(e.ts) > lt) {
-        const next = e.label ? Object.assign({}, e.label, { by: e.by || '', at: fmt(e.ts) }) : null;
+        const next = e.label ? Object.assign({}, canonicalLabel(e.label), { by: e.by || '', at: fmt(e.ts) }) : null;
         if (next && !Object.prototype.hasOwnProperty.call(e.label, 'reasons')) next.reasons = label && label.reasons || [];
         label = next; lt = Number(e.ts);
       }
@@ -2664,8 +2673,8 @@ renderAll();syncBadge();
     }
     return { label, who, audit };
   }
-  const labelContentKey = l => l && l.cat ? JSON.stringify({ cat: String(l.cat), notes: String(l.notes || ''), how: String(l.how || ''), should: String(l.should || ''),
-    k: (l.k || []).map(String), a: (l.a || []).map(String), reasons: (l.reasons || []).map(String), derived: !!l.derived }) : 'null';
+  const labelContentKey = value => { const l = canonicalLabel(value); return l && l.cat ? JSON.stringify({ cat: String(l.cat), notes: String(l.notes || ''), how: String(l.how || ''), should: String(l.should || ''),
+    k: (l.k || []).map(String), a: (l.a || []).map(String), reasons: (l.reasons || []).map(String), derived: !!l.derived }) : 'null'; };
   function effectiveSent() {
     const out = Object.assign({}, base.sent), t = Object.assign({}, base.ts.sent);
     const obj = objs.get('sent');
@@ -2730,6 +2739,7 @@ renderAll();syncBadge();
   }
   function checkedAnalysisLabel(value) {
     if (!value || typeof value !== 'object') return null;
+    value = canonicalLabel(value);
     const text = (v, max) => { const s = String(v == null ? '' : v); if (s.length > max) throw new Error('标注内容格式不正确'); return s; };
     const strings = value => { if (!Array.isArray(value || []) || (value || []).length > 30) throw new Error('标注内容格式不正确'); return (value || []).map(v => text(v, 60)); };
     try {
@@ -2742,7 +2752,7 @@ renderAll();syncBadge();
     const seen = baseInfo(D).seen;
     for (const c of pkg.cases) {
       const id = c.id, history = pkg.audit[id] || (pkg.audit[id] = []), entry = objects.get(id);
-      let label = pkg.labels[id] || null, assign = pkg.assign[id] || null;
+      let label = canonicalLabel(pkg.labels[id]) || null, assign = pkg.assign[id] || null;
       let labelTs = Number((D.state.ts || {}).labels?.[id]) || Number(label && label.ts) || 0;
       let assignTs = Number((D.state.ts || {}).assign?.[id]) || Number(assign && assign.ts) || 0;
       const entries = (entry && Array.isArray(entry.hist) ? entry.hist : []).filter(e => e && typeof e.eid === 'string' && e.eid.length <= 80 && Number.isFinite(Number(e.ts)) && !seen.has(e.eid)).sort((a, b) => Number(a.ts) - Number(b.ts));
@@ -2821,7 +2831,7 @@ renderAll();syncBadge();
         if (u === '/api/labels') {
           for (const it of body.items || []) {
             const e = Object.assign({ eid: rid(), ts: now, text: it.audit || '' }, who);
-            if (it.label !== undefined) e.label = it.label;
+            if (it.label !== undefined) e.label = canonicalLabel(it.label);
             if (Object.prototype.hasOwnProperty.call(it, 'assign')) e.assign = it.assign;
             await appendEntry(it.id, e, Object.prototype.hasOwnProperty.call(it, 'expectedLabel') ? { expectedLabel: it.expectedLabel } : null);
           }
