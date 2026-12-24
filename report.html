@@ -114,6 +114,17 @@ tr.click { cursor:pointer; } tr.click:hover td { background:#f7fafd; } tr.on td 
 .matrix td, .matrix th { text-align:center; } .matrix td.same { color:#9aabbb; background:#f8fafc; }
 .toolbar { display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; }
 .toolbar label { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); } #search { min-width:260px; }
+.status-filter { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); min-width:142px; max-width:260px; }
+#fStSummaryText { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.status-filter details { position:relative; }
+.status-filter summary { display:flex; align-items:center; justify-content:space-between; gap:12px; height:32px; padding:0 10px; border:1px solid #cbd6e2; border-radius:7px; background:#fff; color:var(--ink); cursor:pointer; list-style:none; }
+.status-filter summary::-webkit-details-marker { display:none; }
+.status-filter summary::after { content:''; width:6px; height:6px; border-right:1px solid var(--muted); border-bottom:1px solid var(--muted); transform:rotate(45deg) translateY(-2px); flex:none; }
+.status-filter details[open] summary { border-color:var(--blue); }
+.status-filter-options { position:absolute; top:calc(100% + 4px); left:0; z-index:20; min-width:100%; width:max-content; max-width:calc(100vw - 48px); padding:5px; border:1px solid var(--line); border-radius:7px; background:#fff; box-shadow:0 8px 24px #18314b20; }
+.toolbar .status-filter-options label { flex-direction:row; align-items:center; gap:8px; min-height:32px; padding:0 8px; border-radius:4px; cursor:pointer; color:var(--ink); }
+.status-filter-options label:hover { background:var(--blue-soft); }
+.toolbar .status-filter-options input { width:15px; min-width:15px; height:15px; padding:0; margin:0; accent-color:var(--blue); }
 .pager { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:14px; } .pager>div { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .assign { display:flex; gap:8px; align-items:center; flex-wrap:wrap; background:#f7fafd; border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-top:12px; font-size:13px; }
 .assign input[type=number] { width:76px; } .assign button.on, .assign button.on:hover:enabled { background:var(--blue); border-color:var(--blue); color:#fff; }
@@ -256,7 +267,7 @@ dialog.confirm ol { margin:0; padding-left:20px; } dialog.confirm li { margin:4p
 @media(max-width:1500px) { .brand b { display:none; } .appbar-in { gap:14px; } .tab { padding:0 11px; } .prod button { padding:0 11px; } }
 @media(max-width:1280px) { .tab { padding:0 9px; } .appbar-right { gap:8px; } }
 @media(max-width:860px) { .appbar-in { height:auto; flex-wrap:wrap; padding:8px 12px; gap:8px; } .tabs { order:3; width:100%; flex:none; height:44px; } .tab { height:44px; } .stats, .stats.six, .stats.four { grid-template-columns:repeat(2,minmax(0,1fr)); } main { padding:16px 12px; } }
-@media(max-width:500px) { .panel { padding:14px; } .toolbar label, .toolbar input, .toolbar select { width:100%; min-width:0 !important; } .drawer-body, .drawer-head { padding:12px; } .detail-grid { grid-template-columns:105px minmax(0,1fr); } .hb { grid-template-columns:96px minmax(0,1fr) 96px; } }
+@media(max-width:500px) { .panel { padding:14px; } .toolbar label, .toolbar input, .toolbar select { width:100%; min-width:0 !important; } .status-filter { width:100%; max-width:none; min-width:0; } .drawer-body, .drawer-head { padding:12px; } .detail-grid { grid-template-columns:105px minmax(0,1fr); } .hb { grid-template-columns:96px minmax(0,1fr) 96px; } }
 
 /* ---------- 正式版加的：登录的人、保存状态、能拖的上传框、下载链接、红字删除、真头像 ---------- */
 .appbar .who b { color:#fff; font-weight:700; }
@@ -345,7 +356,7 @@ html:has(#detail[open]){overflow:hidden}
     <div class="fgroup" id="fKindWrap" hidden><span>类型</span><span class="segw" id="fKind"></span></div>
     <label id="fLayerWrap">差异出在<select id="fLayer"></select></label>
     <label>客服处理<select id="fAct"></select></label>
-    <label>标注状态<select id="fSt"><option value="">全部</option><option value="todo">未标</option><option value="undecided">待定</option><option value="done">已标</option><option value="mine">我标的</option><option value="k">客服需调整</option><option value="a">AI 需调整</option></select></label>
+    <div class="status-filter"><span id="fStLabel">标注状态</span><details id="fStWrap"><summary id="fStSummary" aria-labelledby="fStLabel fStSummaryText"><span id="fStSummaryText">全部</span></summary><div id="fSt" class="status-filter-options" role="group" aria-labelledby="fStLabel"></div></details></div>
     <label>团队<select id="fTeam"></select></label>
     <label>处理客服<select id="fH"></select></label>
     <label>分配给<select id="fAsg"></select></label>
@@ -885,6 +896,13 @@ function verdict(task, view, label, bb) {
   else if (kSide) a = ai === human ? k === '偏轻' ? '偏松' : '偏严' : '对';
   return { should, k, a };
 }
+function adjustment(label, value, applicable = true) {
+  if (!applicable) return '不适用';
+  if (!label.cat) return '未标注';
+  if (label.cat === '待定') return '待定';
+  if (!value || value === '未定') return '未定';
+  return value === '对' ? '否' : '是';
+}
 function analysisSheets(pkg, options = {}) {
   if (!pkg || pkg.format !== 'report-qc-analysis' || !Array.isArray(pkg.cases)) throw new Error('整批分析数据格式不正确，请刷新页面后重试');
   const period = obj(pkg.period), bb = period.product === 'bb', summary = obj(obj(pkg.stats).summary);
@@ -902,8 +920,8 @@ function analysisSheets(pkg, options = {}) {
     // 规范视图／补证已确认的空备注也有效，不能回填旧源备注；旧分析包继续按源字段兼容。
     const manualRemark = first(obj(view.hu).remark, obj(c.evidence).manualRemark, t.remark, t.manualRemark, human.remark);
     const quoteText = q.map(value => typeof value === 'object' ? first(value.x, value.text, value.content, str(value)) : str(value)).join('\n');
-    rows.push([id, c.seq, rid, uid, products[c.product || period.product] || c.product || period.product, period.name, bb ? kinds[c.kind || t.kind] || c.kind || t.kind : c.same ? '一致' : '差异', first(view.team, t.team), first(t.handler, human.handler, view.h), first(t.amount, t.rechargeAmount, view.amt), first(t.queue, view.q), first(t.reportTime, view.rt), first(t.handleTime, view.ht), first(ai.detect_at, t.aiDetectTime, view.dt), first(t.channel, t.reportChannel, view.ch), first(t.type, t.reportType, view.ty), first(t.content, t.reportedContent, t.manualContent, view.x), first(t.nickname, view.nick), first(t.currentNick, view.currentNick), aiAct, first(t.aiAction, view.aiRaw), first(ai.severity, obj(view.ai).grade, obj(t.aiSummary).severity), first(ai.suggestion_verdict, ai.suggestion_conclusion, ai.conclusion, ai.verdict, t.aiSuggestionVerdict, t.aiVerdict, obj(view.ai).verdict), first(ai.reason, ai.reasoning, obj(t.aiSummary).reason, obj(view.ai).reason), joined(first(ai.hit_rules, t.aiHitRulesCsv, obj(t.aiSummary).hit_rules, obj(view.ai).rules)), first(ai.suggestion_desc, ai.ruleTxt, obj(view.ai).ruleTxt), first(ai.violation_type, obj(t.aiSummary).violation_type, obj(view.ai).type), quoteText, huAct, first(t.humanAction, t.manualAction, view.huRaw), execution, first(obj(t.executionEvidenceSource).backendError, obj(view.hu).executionError), manualRemark, first(t.relation, view.dir), c.evidenceStatus, first(t.aiDetailStatus, obj(view.evidenceState).ai), first(t.chatStatus, chat.status, obj(view.evidenceState).chat), first(t.executionEvidenceStatus, t.manualHandleDescStatus, obj(view.evidenceState).execution), a.who || '', status, label.cat || '', v.should, v.k, v.a, joined(label.k), joined(label.a), joined(label.reasons), label.notes || '', label.by || '', label.at || '', label.how || '', !!label.derived]);
-    labels.push([id, rid, uid, status, label.cat || '', label.should || '', v.should, v.k, v.a, joined(label.k), joined(label.a), joined(label.reasons), label.notes || '', label.by || '', label.at || '', label.how || '', !!label.derived, first(label.rev), first(label.ts)]);
+    rows.push([id, c.seq, rid, uid, products[c.product || period.product] || c.product || period.product, period.name, bb ? kinds[c.kind || t.kind] || c.kind || t.kind : c.same ? '一致' : '差异', first(view.team, t.team), first(t.handler, human.handler, view.h), first(t.amount, t.rechargeAmount, view.amt), first(t.queue, view.q), first(t.reportTime, view.rt), first(t.handleTime, view.ht), first(ai.detect_at, t.aiDetectTime, view.dt), first(t.channel, t.reportChannel, view.ch), first(t.type, t.reportType, view.ty), first(t.content, t.reportedContent, t.manualContent, view.x), first(t.nickname, view.nick), first(t.currentNick, view.currentNick), aiAct, first(t.aiAction, view.aiRaw), first(ai.severity, obj(view.ai).grade, obj(t.aiSummary).severity), first(ai.suggestion_verdict, ai.suggestion_conclusion, ai.conclusion, ai.verdict, t.aiSuggestionVerdict, t.aiVerdict, obj(view.ai).verdict), first(ai.reason, ai.reasoning, obj(t.aiSummary).reason, obj(view.ai).reason), joined(first(ai.hit_rules, t.aiHitRulesCsv, obj(t.aiSummary).hit_rules, obj(view.ai).rules)), first(ai.suggestion_desc, ai.ruleTxt, obj(view.ai).ruleTxt), first(ai.violation_type, obj(t.aiSummary).violation_type, obj(view.ai).type), quoteText, huAct, first(t.humanAction, t.manualAction, view.huRaw), execution, first(obj(t.executionEvidenceSource).backendError, obj(view.hu).executionError), manualRemark, first(t.relation, view.dir), c.evidenceStatus, first(t.aiDetailStatus, obj(view.evidenceState).ai), first(t.chatStatus, chat.status, obj(view.evidenceState).chat), first(t.executionEvidenceStatus, t.manualHandleDescStatus, obj(view.evidenceState).execution), a.who || '', status, label.cat || '', v.should, v.k, v.a, adjustment(label, v.k), adjustment(label, v.a, !bb), joined(label.k), joined(label.a), joined(label.reasons), label.notes || '', label.by || '', label.at || '', label.how || '', !!label.derived]);
+    labels.push([id, rid, uid, status, label.cat || '', label.should || '', v.should, v.k, v.a, adjustment(label, v.k), adjustment(label, v.a, !bb), joined(label.k), joined(label.a), joined(label.reasons), label.notes || '', label.by || '', label.at || '', label.how || '', !!label.derived, first(label.rev), first(label.ts)]);
     assigns.push([id, rid, uid, a.who || '', a.by || '', a.at || '', first(a.rev), first(a.ts)]);
     for (const item of obj(pkg.audit)[id] || []) audit.push([id, rid, uid, first(item.id), first(item.at), first(item.by), first(item.text), first(item.rev), str(item)]);
     q.forEach((item, index) => { const quote = obj(item); const mapped = list(first(view.ev, t.ev))[index] || {}; aiQuotes.push([id, rid, uid, index + 1, typeof item === 'string' ? item : first(quote.x, quote.text, quote.content, str(item)), first(quote.t, quote.time), first(quote.s, mapped.s) === 'm' ? '变星' : first(quote.s, mapped.s) === 'p' ? '未变星' : '无法确认', str(item)]); });
@@ -917,15 +935,15 @@ function analysisSheets(pkg, options = {}) {
   const counts = obj(pkg.counts), overview = [
     ['产品', products[period.product] || period.product], ['期次', period.name], ['开始日期', period.startDate], ['结束日期', period.endDate], ['导出人', pkg.exportedBy], ['导出时间', pkg.exportedAt],
     ['本文件范围', '当前产品、当前期次的整批样本，不受页面筛选影响'], ['整批样本数', pkg.cases.length], ['已标注（含待定）', first(counts.labeled)], ['待定', first(counts.pending)], ['已完成（不含待定）', first(counts.finalized)], ['未标注', first(counts.unlabeled)], ['已分配', first(counts.assigned)],
-    ['全量有效比较数', bb ? '奔奔无 AI，不计算 AI 与人工不一致率' : first(summary.valid)], ['全量四动作不一致数', bb ? '' : first(summary.inconsistent)], ['全量四动作不一致率', rate], ['不一致率口径', obj(pkg.metricDefinition).overallInconsistency || '使用全量有效比较数作为分母，不以抽样标注比例代替'], ['标注口径', obj(pkg.metricDefinition).annotations], ['字段为空', '源记录未保存或未取得的字段留空，不把空值改成 0 或无异常'], ['长文本', '超过单元格安全长度的内容在“长文本”表分片保留；按原工作表、单元格、分片序号拼接'], ['完整原始记录', '“完整原始数据”表按分片序号拼接 JSON 片段，可还原本次整批分析包'],
+    ['全量有效比较数', bb ? '奔奔无 AI，不计算 AI 与人工不一致率' : first(summary.valid)], ['全量四动作不一致数', bb ? '' : first(summary.inconsistent)], ['全量四动作不一致率', rate], ['不一致率口径', obj(pkg.metricDefinition).overallInconsistency || '使用全量有效比较数作为分母，不以抽样标注比例代替'], ['标注口径', obj(pkg.metricDefinition).annotations], ['需调整口径', '客服需调整、AI需调整按对应判定分别列出：判定为“对”记“否”，明确问题记“是”；未标注、待定、未定分别保留，奔奔AI记“不适用”。同一条可以双方均需调整。'], ['字段为空', '源记录未保存或未取得的字段留空，不把空值改成 0 或无异常'], ['长文本', '超过单元格安全长度的内容在“长文本”表分片保留；按原工作表、单元格、分片序号拼接'], ['完整原始记录', '“完整原始数据”表按分片序号拼接 JSON 片段，可还原本次整批分析包'],
   ];
   if (pkg.cases.some(c => obj(obj(pkg.labels)[str(c.id)]).cat === '双方均可')) overview.push(['双方均可', bb ? '保留已保存的复核结论，客服判定为“对”；奔奔无 AI，AI 判定留空。' : '复核确认 AI 建议动作与客服实际动作均合理，两方判定均为“对”；“应处理为”显示复核结论，保存的应处理动作为空，原实际动作及全量四动作不一致统计保留。']);
   for (const text of pkg.limitations || []) overview.push(['数据限制', text]);
   const original = chunks(JSON.stringify(pkg));
   return [
     { name: '导出说明与全量指标', headers: ['项目', '内容'], rows: overview, widths: [32, 100] },
-    { name: '样本明细', headers: ['样本编号', '序号', '举报ID', 'UID', '产品', '期次', '样本类型', '团队', '处理客服', '举报时被举报者充值（元）', '充值分档', '举报时间', '客服处理时间', 'AI检测时间', '渠道', '举报类型', '被举报内容', '举报时昵称', '当前昵称', 'AI建议动作', 'AI原始建议', 'AI严重等级（原值）', 'AI结论', 'AI理由', 'AI命中规则', 'AI处理规则说明', 'AI违规类型', 'AI引用证据', '客服实际动作', '客服原始处理结果', '实际处罚结果', '执行异常', '客服引用与备注', '差异方向', '取证总状态', 'AI取证状态', '聊天取证状态', '处罚取证状态', '分配给', '标注状态', '标注分类', '应处理为', '客服判定', 'AI判定', '客服问题', 'AI问题', '原因分类', '补充说明', '标注人', '标注时间', '标注方式', '按备注整理'], rows },
-    { name: '标注结果', headers: ['样本编号', '举报ID', 'UID', '标注状态', '标注分类', '保存的应处理为', '判定采用的应处理为', '客服判定', 'AI判定', '客服问题', 'AI问题', '原因分类', '补充说明', '标注人', '标注时间', '标注方式', '按备注整理', '修改版本', '保存时间戳'], rows: labels },
+    { name: '样本明细', headers: ['样本编号', '序号', '举报ID', 'UID', '产品', '期次', '样本类型', '团队', '处理客服', '举报时被举报者充值（元）', '充值分档', '举报时间', '客服处理时间', 'AI检测时间', '渠道', '举报类型', '被举报内容', '举报时昵称', '当前昵称', 'AI建议动作', 'AI原始建议', 'AI严重等级（原值）', 'AI结论', 'AI理由', 'AI命中规则', 'AI处理规则说明', 'AI违规类型', 'AI引用证据', '客服实际动作', '客服原始处理结果', '实际处罚结果', '执行异常', '客服引用与备注', '差异方向', '取证总状态', 'AI取证状态', '聊天取证状态', '处罚取证状态', '分配给', '标注状态', '标注分类', '应处理为', '客服判定', 'AI判定', '客服需调整', 'AI需调整', '客服问题', 'AI问题', '原因分类', '补充说明', '标注人', '标注时间', '标注方式', '按备注整理'], rows },
+    { name: '标注结果', headers: ['样本编号', '举报ID', 'UID', '标注状态', '标注分类', '保存的应处理为', '判定采用的应处理为', '客服判定', 'AI判定', '客服需调整', 'AI需调整', '客服问题', 'AI问题', '原因分类', '补充说明', '标注人', '标注时间', '标注方式', '按备注整理', '修改版本', '保存时间戳'], rows: labels },
     { name: '分配记录', headers: ['样本编号', '举报ID', 'UID', '分配给', '分配人', '分配时间', '修改版本', '保存时间戳'], rows: assigns },
     { name: '修改记录', headers: ['样本编号', '举报ID', 'UID', '记录编号', '时间', '操作人', '修改内容', '修改版本', '原始记录'], rows: audit },
     { name: 'AI引用证据', headers: ['样本编号', '举报ID', 'UID', '引用序号', 'AI引用原文', '引用时间', 'GM核对状态', '原始引用记录'], rows: aiQuotes },
@@ -1080,7 +1098,7 @@ const K_PROB={'偏轻':'处罚偏轻','偏重':'处罚偏重','该提二审':'�
 /* 正式版：起始期次、分类 / 问题标签、预判开关、团队名、已发送、抽检设置和它的修改记录都从库里来 */
 const START=DATA.start||{batch:(DATA.batches[0]||{}).key,lastBatch:{}};
 const hashBatch=(()=>{const m=/[#&]b=([^&]+)/.exec(String((typeof location!=='undefined'&&location.hash)||''));const k=m?decodeURIComponent(m[1]):'';return DATA.batches.some(b=>b.key===k)?k:'';})();
-const S={batch:hashBatch||START.batch,view:'work',me:ME.name,f:{q:'',kind:'',layer:'',act:'',st:'',team:'',h:'',asg:''},page:1,size:25,cur:null,labels:{},audit:{},draft:{},assign:{},extraCats:(UI0.extraCats||[]).slice(),extraK:(UI0.extraK||[]).slice(),extraA:(UI0.extraA||[]).slice(),ctxQ:{},ctxMode:{},
+const S={batch:hashBatch||START.batch,view:'work',me:ME.name,f:{q:'',kind:'',layer:'',act:'',st:[],team:'',h:'',asg:''},page:1,size:25,cur:null,labels:{},audit:{},draft:{},assign:{},extraCats:(UI0.extraCats||[]).slice(),extraK:(UI0.extraK||[]).slice(),extraA:(UI0.extraA||[]).slice(),ctxQ:{},ctxMode:{},
   preOn:Object.assign({ershen:true,star:true,qiwei:true,quotes:true,threshold:true,kqstar:true,aiafter:true},UI0.preOn||{}),asg:{who:[],per:'',order:'seq',mode:'each',product:'all',batches:{},busy:false},lastMsg:'',sampTab:'assign',sent:Object.assign({},ST0.sent||{}),fbTeam:'审核组',qc:{team:'',sort:'n',all:false},teamName:Object.assign({'审核组':'审核组','第二组':'第二组','其他':'其他'},UI0.teamName||{}),
   lastBatch:Object.assign({},START.lastBatch||{}),sel:new Set(),undo:null,bulkMsg:'',bulkAt:0,
   /* 抽检设置：改了先进草稿，保存才生效（存进库，开新一批按它抽） */
@@ -1188,6 +1206,7 @@ function module(title,open,mark){const d=h('details',{class:'module'});d.open=op
 const labOf=c=>S.labels[c.id]||null;
 const sideOf=c=>{const l=labOf(c);return l?side(l.cat):'';};
 const vOf=c=>{const l=labOf(c);return l?verdicts(c,l.cat,l.should):null;};
+function adjustmentFlag(c,key){if(key==='a'&&isBBc(c))return '不适用';const l=labOf(c);if(!l||!l.cat)return '未标注';if(l.cat==='待定')return '待定';const value=vOf(c)?.[key];return !value||value==='未定'?'未定':bad(value)?'是':'否';}
 const kBad=c=>{const v=vOf(c);return !!v&&bad(v.k);};
 const aBad=c=>{const v=vOf(c);return !!v&&bad(v.a);};
 const kProbs=c=>{const v=vOf(c);if(!v||!bad(v.k))return [];const p=K_PROB[v.k]||v.k;return [p].concat((labOf(c).k||[]).filter(t=>t!==p));};
@@ -1275,7 +1294,7 @@ function renderWeeklyGuide(){
     ].map(([a,b])=>h('tr',null,h('td',null,a),h('td',null,b)))))));
 }
 function switchProd(g){if(prod()===g)return;S.lastBatch[prod()]=S.batch;S.batch=S.lastBatch[g]||DATA.batches.find(b=>prodOf(b.key)===g).key;resetFilters();S.page=1;if(!viewOk(S.view))S.view='work';renderAll();}
-function resetFilters(){S.f={q:'',kind:'',layer:'',act:'',st:'',team:'',h:'',asg:isLead()?'':S.me};S.sel.clear();}
+function resetFilters(){S.f={q:'',kind:'',layer:'',act:'',st:[],team:'',h:'',asg:isLead()?'':S.me};S.sel.clear();}
 function renderStats(){
   const box=clear($('stats'));const all=batchCases();const mineOnly=!isLead();const cs=mineOnly?all.filter(c=>S.assign[c.id]===S.me):all;const b=B();const bbm=isBB();box.className='stats'+(bbm?' six':'');
   const n={all:cs.length,todo:0,undecided:0,done:0};cs.forEach(c=>n[status(c)]++);
@@ -1283,13 +1302,14 @@ function renderStats(){
   const scope=batchScope(b);
   const full=b.empty?'还没有开过':mineOnly?'这期抽检共 '+fmt(all.length)+' 条':bbm?(scope?'占 '+scope.team+' 处理 '+pct1(cs.length,scope.inScope):'占处理 '+pct1(cs.length,b.summary.valid))+' · '+kindsTxt(cs):b.key==='new'?'全批 '+fmt(b.rows)+' 条':(split(cs)||'只有和 AI 不一致的');
   const un=all.filter(c=>!S.assign[c.id]).length;const st=sampleStats(cs);
-  const pick=k=>()=>{S.f.st=k;$('fSt').value=k;S.page=1;renderRecords();renderStats();renderAssign();};
-  const flip=k=>()=>{S.f.st=S.f.st===k?'':k;$('fSt').value=S.f.st;S.page=1;renderRecords();renderStats();renderAssign();};
+  const selected=statusFilters();syncStatusFilter();
+  const pick=k=>()=>{setStatusFilters(k);S.page=1;renderRecords();renderStats();renderAssign();};
+  const flip=k=>()=>{const values=statusFilters();setStatusFilters(values.includes(k)?values.filter(x=>x!==k):values.concat(k));S.page=1;renderRecords();renderStats();renderAssign();};
   [['',mineOnly?'分给我的':'抽检',n.all,full],['todo','未标',n.todo,split(cs.filter(c=>status(c)==='todo'))],['undecided','待定',n.undecided,''],['done','已标',n.done,split(cs.filter(c=>status(c)==='done'))]].forEach(([k,t,v,s])=>{
-    box.append(h('button',{type:'button',class:'stat'+(k&&S.f.st===k?' active':''),onclick:pick(k)},h('b',null,fmt(v)),h('span',null,t,k===''?mk('改动',true):null),s?h('small',null,s):null));});
+    box.append(h('button',{type:'button',class:'stat'+(k&&selected.includes(k)?' active':''),onclick:pick(k)},h('b',null,fmt(v)),h('span',null,t,k===''?mk('改动',true):null),s?h('small',null,s):null));});
   box.append(h('button',{type:'button',class:'stat'+(S.f.asg==='none'?' active':''),onclick:()=>{S.f.asg=S.f.asg==='none'?'':'none';$('fAsg').value=S.f.asg;S.page=1;renderRecords();renderStats();renderAssign();}},h('b',null,fmt(un)),h('span',null,'未分配',mk('新增')),un<all.length?h('small',null,mineOnly?'没人领，谁标就归谁':'已分 '+(all.length-un)+' 条'):null));
-  box.append(h('button',{type:'button',class:'stat'+(S.f.st==='k'?' active':''),onclick:flip('k')},h('b',null,st.lab?fmt(st.k):'—'),h('span',null,'客服需调整',mk('改动',true)),h('small',null,st.done?'占已质检 '+pct1(st.k,st.done)+' · '+st.people+' 人':'暂未质检')));
-  if(!bbm)box.append(h('button',{type:'button',class:'stat'+(S.f.st==='a'?' active':''),onclick:flip('a')},h('b',null,st.lab?fmt(st.a):'—'),h('span',null,'AI 需调整',mk('新增')),h('small',null,st.done?'占已质检 '+pct1(st.a,st.done):'暂未质检')));
+  box.append(h('button',{type:'button',class:'stat'+(selected.includes('k')?' active':''),onclick:flip('k')},h('b',null,st.lab?fmt(st.k):'—'),h('span',null,'客服需调整',mk('改动',true)),h('small',null,st.done?'占已质检 '+pct1(st.k,st.done)+' · '+st.people+' 人':'暂未质检')));
+  if(!bbm)box.append(h('button',{type:'button',class:'stat'+(selected.includes('a')?' active':''),onclick:flip('a')},h('b',null,st.lab?fmt(st.a):'—'),h('span',null,'AI 需调整',mk('新增')),h('small',null,st.done?'占已质检 '+pct1(st.a,st.done):'暂未质检')));
   renderNav();
 }
 function renderGroups(){
@@ -1314,7 +1334,7 @@ function renderGroups(){
   }
 }
 function chooseLayer(l){S.f.layer=l;$('fLayer').value=l;S.page=1;renderGroups();renderRecords();renderAssign();showView('work');}
-function jumpList(f){Object.assign(S.f,{q:'',kind:'',layer:'',act:'',st:'',team:'',h:''},f);fillFilters();S.page=1;renderStats();renderGroups();renderRecords();renderAssign();showView('work');}
+function jumpList(f){Object.assign(S.f,{q:'',kind:'',layer:'',act:'',st:[],team:'',h:''},f);setStatusFilters(S.f.st);fillFilters();S.page=1;renderStats();renderGroups();renderRecords();renderAssign();showView('work');}
 
 /* ---------- 团队和客服质检（新增） ---------- */
 function renderQc(){
@@ -1352,6 +1372,11 @@ function renderQc(){
 }
 
 /* ---------- 举报明细 ---------- */
+const STATUS_NAMES={todo:'未标',undecided:'待定',done:'已标',mine:'我标的',k:'客服需调整',a:'AI 需调整'};
+function statusFilters(value=S.f.st){const values=Array.isArray(value)?value:[value];return Object.keys(STATUS_NAMES).filter(k=>(k!=='a'||!isBB())&&values.includes(k));}
+function setStatusFilters(values){S.f.st=statusFilters(values);}
+function syncStatusFilter(){const values=statusFilters();$('fStSummaryText').textContent=values.length?values.map(k=>STATUS_NAMES[k]).join('、'):'全部';Array.from($('fSt').children).forEach(label=>{const e=label.firstChild;if(e)e.checked=e.value?values.includes(e.value):!values.length;});}
+function fillStatusFilter(){setStatusFilters(S.f.st);const box=clear($('fSt'));[['','全部']].concat(Object.entries(STATUS_NAMES).filter(([k])=>k!=='a'||!isBB())).forEach(([value,text])=>box.append(h('label',null,h('input',{type:'checkbox',value}),h('span',null,text))));syncStatusFilter();}
 function fillFilters(){
   const cs=batchCases();const fl=clear($('fLayer'));fl.append(h('option',{value:''},'全部'));[...new Set(cs.map(c=>c.pre.layer))].forEach(l=>fl.append(h('option',{value:l},l)));fl.value=S.f.layer;
   const fa=clear($('fAct'));fa.append(h('option',{value:''},'全部'));[...new Set(cs.map(c=>c.huRaw))].forEach(a=>fa.append(h('option',{value:a},a)));fa.value=S.f.act;
@@ -1360,16 +1385,15 @@ function fillFilters(){
   const fg=clear($('fAsg'));[['','全部'],['none','未分配']].concat(assignedReviewers().map(r=>[r,r])).forEach(([v,t])=>fg.append(h('option',{value:v},t)));fg.value=S.f.asg;
   $('fLayerWrap').hidden=isBB();
   $('fKindWrap').hidden=!isBB();const fk=clear($('fKind'));if(isBB())[['','全部']].concat(KIND_KEYS.map(k=>[k,KINDS[k]])).forEach(([k,t])=>fk.append(h('button',{type:'button',class:(S.f.kind||'')===k?'on':'',id:'fk-'+(k||'all'),onclick:()=>{S.f.kind=k;S.page=1;fillFilters();renderRecords();renderAssign();}},t+' '+cs.filter(c=>!k||kindOf(c)===k).length)));
-  const fs=clear($('fSt'));[['','全部'],['todo','未标'],['undecided','待定'],['done','已标'],['mine','我标的'],['k','客服需调整']].concat(isBB()?[]:[['a','AI 需调整']]).forEach(([v,t])=>fs.append(h('option',{value:v},t)));
-  $('fSt').value=S.f.st;$('search').value=S.f.q;
+  fillStatusFilter();$('search').value=S.f.q;
 }
-function filtered(){const f=S.f;const q=(f.q||'').trim().toLowerCase();return batchCases().filter(c=>{if(f.kind&&kindOf(c)!==f.kind)return false;if(f.layer&&c.pre.layer!==f.layer)return false;if(f.act&&c.huRaw!==f.act)return false;if(f.team&&c.team!==f.team)return false;if(f.h&&c.h!==f.h)return false;
+function filtered(){const f=S.f;const states=statusFilters();const q=(f.q||'').trim().toLowerCase();return batchCases().filter(c=>{if(f.kind&&kindOf(c)!==f.kind)return false;if(f.layer&&c.pre.layer!==f.layer)return false;if(f.act&&c.huRaw!==f.act)return false;if(f.team&&c.team!==f.team)return false;if(f.h&&c.h!==f.h)return false;
   if(f.asg){if(f.asg==='none'){if(S.assign[c.id])return false;}else if(S.assign[c.id]!==f.asg)return false;}
-  if(f.st){if(f.st==='mine'){const l=S.labels[c.id];if(!l||l.by!==S.me)return false;}else if(f.st==='k'){if(!kBad(c))return false;}else if(f.st==='a'){if(!aBad(c))return false;}else if(status(c)!==f.st)return false;}
+  if(states.length&&!states.some(k=>k==='mine'?S.labels[c.id]?.by===S.me:k==='k'?kBad(c):k==='a'?aBad(c):status(c)===k))return false;
   if(q&&![c.rid,c.uid,String(c.seq),c.x,c.nick||'',c.hu.fb||'',c.h||''].join(' ').toLowerCase().includes(q))return false;return true;});}
 function renderRecords(){
   const rows=filtered();const pages=Math.max(1,Math.ceil(rows.length/S.size));S.page=Math.max(1,Math.min(S.page,pages));const start=(S.page-1)*S.size;
-  const f=S.f;$('filterStatus').textContent='筛选结果 '+rows.length+' / '+batchCases().length+' 条'+(f.kind?' · '+KINDS[f.kind]:'')+(f.layer?' · '+f.layer:'')+(f.act?' · 客服'+f.act:'')+(f.team?' · '+tn(f.team):'')+(f.h?' · '+f.h:'')+(f.asg?' · '+(f.asg==='none'?'未分配':'分给'+f.asg):'')+(f.st?' · '+({todo:'未标',undecided:'待定',done:'已标',mine:'我标的',k:'客服需调整',a:'AI 需调整'}[f.st]):'');
+  const f=S.f,states=statusFilters();$('filterStatus').textContent='筛选结果 '+rows.length+' / '+batchCases().length+' 条'+(f.kind?' · '+KINDS[f.kind]:'')+(f.layer?' · '+f.layer:'')+(f.act?' · 客服'+f.act:'')+(f.team?' · '+tn(f.team):'')+(f.h?' · '+f.h:'')+(f.asg?' · '+(f.asg==='none'?'未分配':'分给'+f.asg):'')+(states.length?' · '+states.map(k=>STATUS_NAMES[k]).join('、'):'');
   const body=clear($('caseBody'));const bbm=isBB();$('thAi').hidden=bbm;
   rows.slice(start,start+S.size).forEach(c=>{const l=S.labels[c.id];const x=c.x||'';const em=evMasked(c);
     body.append(h('tr',{class:S.sel.has(c.id)?'on':null},
@@ -1843,7 +1867,7 @@ function progressOf(list){const n={all:list.length,todo:0,undecided:0,done:0};li
 function lastAtOf(list,who){let t='';list.forEach(c=>{const l=S.labels[c.id];if(l&&l.by===who&&String(l.at)>t)t=String(l.at);});return t;}
 function startMine(key){
   if(key&&key!==S.batch){S.lastBatch[prod()]=S.batch;S.batch=key;S.lastBatch[prodOf(key)]=key;}
-  S.f={q:'',kind:'',layer:'',act:'',st:'',team:'',h:'',asg:S.me};S.sel.clear();S.page=1;S.view='work';renderAll();
+  S.f={q:'',kind:'',layer:'',act:'',st:[],team:'',h:'',asg:S.me};S.sel.clear();S.page=1;S.view='work';renderAll();
   const c=nextTodo(null);if(c)openDetail(c.id);}
 function renderDesk(){
   const p=$('deskPanel'),pt=$('deskTodoPanel'),pr=$('deskRecentPanel'),st=$('deskStats');if(!p||!pt||!pr||!st)return;clear(p);clear(pt);clear(pr);clear(st);
@@ -2440,19 +2464,19 @@ async function exportAnalysis(){
 function exportCsv(){
   if(!canExport())return;
   if(isBB()){exportCsvBB();return;}
-  const head=['产品','批次','样本类型','序号','举报ID','UID','团队','处理客服','发言时间','举报时间','AI检测时间','客服处理时间','渠道','举报类型','举报内容','AI动作','AI原始建议','AI程度','AI理由','命中规则','规则说明','AI引用证据（逐句·GM状态）','客服引用（逐句·GM状态）','客服处理','客服原始结果','执行结果','执行异常','客服反馈原因','系统预判·差异出在','系统预判·依据','系统预判·建议分类','分配给','标注分类','应处理为','客服判定','AI判定','客服问题','AI问题','原因分类','补充说明','标注人','标注时间'];
+  const head=['产品','批次','样本类型','序号','举报ID','UID','团队','处理客服','发言时间','举报时间','AI检测时间','客服处理时间','渠道','举报类型','举报内容','AI动作','AI原始建议','AI程度','AI理由','命中规则','规则说明','AI引用证据（逐句·GM状态）','客服引用（逐句·GM状态）','客服处理','客服原始结果','执行结果','执行异常','客服反馈原因','系统预判·差异出在','系统预判·依据','系统预判·建议分类','分配给','标注分类','应处理为','客服判定','AI判定','客服需调整','AI需调整','客服问题','AI问题','原因分类','补充说明','标注人','标注时间'];
   const quotes=(c,items,kind)=>items.map((e,i)=>{
     const s=quoteStatus(c,e,kind);
     const label=c.p==='new'?(e.star||s==='m'?'变星':s==='p'?'正常发出':''):s==='m'?'变星':s==='p'?'未变星':'无法确认';
     return (i+1)+'. '+(e.x||e.t)+(label?'（'+label+'）':'');
   }).join('\n');
-  download('举报处理质检_无尽冬日_'+B().name.replace(/[ ·～]/g,'')+'_明细.csv',head,filtered().map(c=>{const l=S.labels[c.id]||{};const v=vOf(c);const rt=c.p==='new'?(c.ai.rules||[]).map(r=>r.id+'：'+(r.cond||'').replace(/\n/g,' ')).join('；'):(c.ai.ruleTxt||'');return ['无尽冬日',B().name,c.same?'一致':'差异',c.seq,c.rid,c.uid,c.team?tn(c.team):'',c.h||'',c.speak||'',c.rt,c.dt||'',c.ht,c.ch,c.ty,c.x,c.aiAct,c.aiRaw,c.ai.grade,c.ai.reason,(c.ai.rules||[]).map(r=>r.id).join('、'),rt,quotes(c,c.ev,'ai'),quotes(c,c.kq||[],'kf'),c.huAct,c.huRaw,c.hu.exec||'',c.hu.executionError||'',c.hu.fb||'',c.pre.layer,c.pre.why,preCat(c),S.assign[c.id]||'',l.cat||'',v?v.X:'',v?v.k:'',v?v.a:'',kProbs(c).join('、'),(l.a||[]).join('、'),(l.reasons||[]).join('、'),l.notes||'',l.by||'',l.at||''];}));
+  download('举报处理质检_无尽冬日_'+B().name.replace(/[ ·～]/g,'')+'_明细.csv',head,filtered().map(c=>{const l=S.labels[c.id]||{};const v=vOf(c);const rt=c.p==='new'?(c.ai.rules||[]).map(r=>r.id+'：'+(r.cond||'').replace(/\n/g,' ')).join('；'):(c.ai.ruleTxt||'');return ['无尽冬日',B().name,c.same?'一致':'差异',c.seq,c.rid,c.uid,c.team?tn(c.team):'',c.h||'',c.speak||'',c.rt,c.dt||'',c.ht,c.ch,c.ty,c.x,c.aiAct,c.aiRaw,c.ai.grade,c.ai.reason,(c.ai.rules||[]).map(r=>r.id).join('、'),rt,quotes(c,c.ev,'ai'),quotes(c,c.kq||[],'kf'),c.huAct,c.huRaw,c.hu.exec||'',c.hu.executionError||'',c.hu.fb||'',c.pre.layer,c.pre.why,preCat(c),S.assign[c.id]||'',l.cat||'',v?v.X:'',v?v.k:'',v?v.a:'',adjustmentFlag(c,'k'),adjustmentFlag(c,'a'),kProbs(c).join('、'),(l.a||[]).join('、'),(l.reasons||[]).join('、'),l.notes||'',l.by||'',l.at||''];}));
 }
 function exportCsvBB(){
   if(!canExport())return;
-  const head=['产品','批次','序号','类型','举报ID','UID','团队','处理客服','发言时间','举报时间','客服处理时间','渠道','举报类型','被举报人充值','举报内容','被举报昵称（举报时）','客服引用（逐句·GM状态）','客服处理','客服原始结果','执行结果','分配给','标注','应处理为','客服判定','客服问题','原因分类','补充说明','标注人','标注时间'];
+  const head=['产品','批次','序号','类型','举报ID','UID','团队','处理客服','发言时间','举报时间','客服处理时间','渠道','举报类型','被举报人充值','举报内容','被举报昵称（举报时）','客服引用（逐句·GM状态）','客服处理','客服原始结果','执行结果','分配给','标注','应处理为','客服判定','客服需调整','AI需调整','客服问题','原因分类','补充说明','标注人','标注时间'];
   const stx=e=>e.s==='m'?'变星':(e.s==='p'?'正常发出':'');
-  download('举报处理质检_奔奔王国_'+B().name+'_明细.csv',head,filtered().map(c=>{const l=S.labels[c.id]||{};const v=vOf(c);return ['奔奔王国',B().name,c.seq,KINDS[kindOf(c)],c.rid,c.uid,c.team?tn(c.team):'',c.h||'',c.speak||'',c.rt,c.ht,c.ch,c.ty,c.amt==null?'':Math.round(c.amt),c.x,c.nick||'',(c.kq||[]).map((e,i)=>(i+1)+'. '+e.x+(stx(e)?'（'+stx(e)+'）':'')).join('\n'),c.huAct,c.huRaw,c.hu.exec||'',S.assign[c.id]||'',l.cat||'',v?v.X:'',v?v.k:'',kProbs(c).join('、'),(l.reasons||[]).join('、'),l.notes||'',l.by||'',l.at||''];}));
+  download('举报处理质检_奔奔王国_'+B().name+'_明细.csv',head,filtered().map(c=>{const l=S.labels[c.id]||{};const v=vOf(c);return ['奔奔王国',B().name,c.seq,KINDS[kindOf(c)],c.rid,c.uid,c.team?tn(c.team):'',c.h||'',c.speak||'',c.rt,c.ht,c.ch,c.ty,c.amt==null?'':Math.round(c.amt),c.x,c.nick||'',(c.kq||[]).map((e,i)=>(i+1)+'. '+e.x+(stx(e)?'（'+stx(e)+'）':'')).join('\n'),c.huAct,c.huRaw,c.hu.exec||'',S.assign[c.id]||'',l.cat||'',v?v.X:'',v?v.k:'',adjustmentFlag(c,'k'),adjustmentFlag(c,'a'),kProbs(c).join('、'),(l.reasons||[]).join('、'),l.notes||'',l.by||'',l.at||''];}));
 }
 function exportTeam(t){
   const message=text=>{const m=$('fbMsg');if(m)m.textContent=text;};
@@ -2473,7 +2497,9 @@ function exportTeam(t){
 $('search').addEventListener('input',e=>{S.f.q=e.target.value;S.page=1;renderRecords();renderAssign();});
 $('fLayer').addEventListener('change',e=>{S.f.layer=e.target.value;S.page=1;renderGroups();renderRecords();renderAssign();});
 $('fAct').addEventListener('change',e=>{S.f.act=e.target.value;S.page=1;renderRecords();renderAssign();});
-$('fSt').addEventListener('change',e=>{S.f.st=e.target.value;S.page=1;renderStats();renderRecords();renderAssign();});
+$('fSt').addEventListener('change',e=>{const input=e.target;if(input.tagName!=='INPUT'||input.type!=='checkbox')return;const values=statusFilters();setStatusFilters(input.value?(input.checked?values.concat(input.value):values.filter(k=>k!==input.value)):[]);S.page=1;renderStats();renderRecords();renderAssign();});
+document.addEventListener('click',e=>{const box=$('fStWrap');if(box.open&&!box.contains(e.target))box.open=false;});
+$('fStWrap').addEventListener('keydown',e=>{if(e.key==='Escape'){$('fStWrap').open=false;$('fStSummary').focus();e.preventDefault();}});
 $('fTeam').addEventListener('change',e=>{S.f.team=e.target.value;S.f.h='';fillFilters();S.page=1;renderRecords();renderAssign();});
 $('fH').addEventListener('change',e=>{S.f.h=e.target.value;S.page=1;renderRecords();renderAssign();});
 $('fAsg').addEventListener('change',e=>{S.f.asg=e.target.value;S.page=1;renderStats();renderRecords();renderAssign();});
@@ -2514,17 +2540,17 @@ document.addEventListener('keydown',e=>{if(!$('detail').open||$('reasonDialog').
   if((e.ctrlKey||e.metaKey)&&String(e.key).toLowerCase()==='z'){if(S.detailUndo&&S.detailUndo.expires>Date.now()){e.preventDefault();undoDetailSave();}return;}
   if(e.ctrlKey||e.metaKey||e.altKey)return;if(/^[1-4]$/.test(e.key)){e.preventDefault();setShould(c,ACTS[Number(e.key)-1]);}else if(e.key==='5'&&!isBBc(c)){e.preventDefault();setBothAcceptable(c);}else if(e.key==='0'){e.preventDefault();setPending(c);}});
 if(typeof setInterval==='function')setInterval(renderDetailUndo,500);
-window.__app={rosterDiffs,rosterDirty,applyRoster,TEAMS,ROSTER,newVersion,maybeReload,renderDesk,startMine,syncBadge,CLOUD,persist,SYNC,poll,applyChanges,startUpload,NB,markNormal,execShort,S,DATA,renderAll,openDetail,save,current,locate,exportCsv,filtered,status,fbText,doAssign,assignmentRows,assignmentPlan,renderAssign,setSampTab,openAssignment,sampleStats,sampPlan,sampDiffs,switchProd,guardLeave,showView,verdicts,setShould,draftOf,quickCorrect,undoDetailSave,openReasons,setPending,closeReasons,saveReasonSettings,keyEvidenceIndices,cmpCount,gmAwaitingEvidence,fillCmp,fillCtx,fillGm};
+window.__app={rosterDiffs,rosterDirty,applyRoster,TEAMS,ROSTER,newVersion,maybeReload,renderDesk,startMine,syncBadge,CLOUD,persist,SYNC,poll,applyChanges,startUpload,NB,markNormal,execShort,S,DATA,renderAll,openDetail,save,current,locate,exportCsv,filtered,status,statusFilters,setStatusFilters,fbText,doAssign,assignmentRows,assignmentPlan,renderAssign,setSampTab,openAssignment,sampleStats,sampPlan,sampDiffs,switchProd,guardLeave,showView,verdicts,setShould,draftOf,quickCorrect,undoDetailSave,openReasons,setPending,closeReasons,saveReasonSettings,keyEvidenceIndices,cmpCount,gmAwaitingEvidence,fillCmp,fillCtx,fillGm};
 if(!isLead()){S.f.asg=S.me;S.view='desk';}
 /* 自动刷新回来（换了新版本）：回到刷新前看的期次、页面、筛选、每页条数（2 分钟内有效） */
 try{const k=JSON.parse(sessionStorage.getItem('rq:keep')||'null');sessionStorage.removeItem('rq:keep');
-  if(k&&Date.now()-k.at<120000){if(DATA.batches.some(b=>b.key===k.batch)){S.batch=k.batch;S.lastBatch[prodOf(k.batch)]=k.batch;}if(k.view)S.view=k.view;if(k.f)Object.assign(S.f,k.f);if(k.page)S.page=k.page;if(k.size){S.size=k.size;$('size').value=String(k.size);}}}catch(e){}
+  if(k&&Date.now()-k.at<120000){if(DATA.batches.some(b=>b.key===k.batch)){S.batch=k.batch;S.lastBatch[prodOf(k.batch)]=k.batch;}if(k.view)S.view=k.view;if(k.f)Object.assign(S.f,k.f);setStatusFilters(S.f.st);if(k.page)S.page=k.page;if(k.size){S.size=k.size;$('size').value=String(k.size);}}}catch(e){}
 renderAll();syncBadge();
 })();
 
 </script>
 <script>
-/* 云上页面 0.3.22 */
+/* 云上页面 0.3.23 */
 // 云上页面的启动：从链接 # 后面拿钥匙 → 统一登录 → 读腾讯云存储里的 index.bin / data.bin（浏览器里解密、解压）→ 叠上同事在云上的改动
 // → 交给同一份 Demo 页面（page.js）。页面上的保存写成加密条目放回云上；每 20 秒列一次目录拉同事的改动。
 // 负责人电脑开着时会把云上的改动收进库；电脑关着也不影响这里看、标。
