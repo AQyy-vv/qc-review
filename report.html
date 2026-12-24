@@ -350,7 +350,7 @@ html:has(#detail[open]){overflow:hidden}
 <div class="view" id="vWork">
 <div class="stats" id="stats"></div>
 <section class="panel" id="records">
-  <div class="panel-head"><h2>举报明细</h2><div class="pager" style="margin:0"><div><button type="button" class="primary" id="startBtn">开始标注</button><button type="button" id="exportBtn">导出当前筛选（Excel）</button><button type="button" id="analysisExportBtn">导出整批（Excel）</button></div></div></div>
+  <div class="panel-head"><h2>举报明细</h2><div class="pager" style="margin:0"><div><button type="button" class="primary" id="startBtn">开始标注</button><button type="button" id="exportBtn">导出当前筛选（Excel）</button><button type="button" id="analysisExportBtn">导出整批（Excel）</button><button type="button" id="personalExportBtn" hidden>个人偏好版（Excel）</button></div></div></div>
   <div class="toolbar">
     <label>搜索举报ID／用户ID／原文<input id="search" type="search" placeholder="输入举报ID、用户ID、原文或客服"></label>
     <div class="fgroup" id="fKindWrap" hidden><span>类型</span><span class="segw" id="fKind"></span></div>
@@ -720,6 +720,11 @@ const list = value => {
 const joined = value => Array.isArray(value) ? value.map(str).join('、') : str(value);
 const products = { dr: '无尽冬日', bb: '奔奔王国' };
 const kinds = { speech: '言论', nick: '昵称', avatar: '头像' };
+// 仅规范已确认的历史展示名；内部团队 key、自定义名称及原始记录保持原值。
+const TEAM_DISPLAY_ALIASES = { '第二组': 'FZ', '审核组': 'CD', 'CD（审核组）': 'CD', 'CD(审核组)': 'CD' };
+const teamDisplayName = value => { const name = str(value); return own(TEAM_DISPLAY_ALIASES, name) ? TEAM_DISPLAY_ALIASES[name] : name; };
+const teamDisplayNames = values => Object.fromEntries(Object.entries(obj(values)).map(([key, name]) => [key, teamDisplayName(name)]));
+const teamScopeDisplayName = value => str(value).split('＋').map(teamDisplayName).join('＋');
 
 function chunks(value, size = CELL_LIMIT) {
   const text = str(value), parts = [];
@@ -769,7 +774,7 @@ function normalizeSheets(input) {
         return '完整内容见「长文本」：' + name + '!' + col(c) + (r + 1) + '（' + parts.length + ' 段）';
       });
     });
-    output.push({ name, rows, header: hasHeader || source.header !== false, widths: source.widths || [] });
+    output.push({ name, rows, header: hasHeader || source.header !== false, widths: source.widths || [], layout: source.layout || null });
   }
   if (long.length) {
     if (long.length > 1048575) throw new Error('长文本超过 Excel 行数上限，请缩小导出范围');
@@ -781,17 +786,34 @@ function normalizeSheets(input) {
   return output;
 }
 function sheetXml(sheet) {
+  const layout = sheet.layout || {};
   let count = 1;
   for (const row of sheet.rows) count = Math.max(count, row.length);
   const last = col(count - 1) + Math.max(sheet.rows.length, 1);
-  const columns = Array.from({ length: count }, (_, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + Math.max(8, Math.min(100, Number(sheet.widths[i]) || (i < 4 ? 20 : 32))) + '" customWidth="1"/>').join('');
-  const rows = sheet.rows.map((row, r) => '<row r="' + (r + 1) + '">' + row.map((value, c) => {
-    const address = col(c) + (r + 1), style = sheet.header && r === 0 ? 1 : 0;
+  const hidden = new Set(layout.hiddenColumns || []);
+  const widths = Array.from({ length: count }, (_, i) => layout.exactWidths ? Math.max(1, Math.min(255, Number(sheet.widths[i]) || 13)) : Math.max(8, Math.min(100, Number(sheet.widths[i]) || (i < 4 ? 20 : 32))));
+  const columns = widths.map((width, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + width + '" customWidth="1"' + (hidden.has(i) ? ' hidden="1"' : '') + '/>').join('');
+  const rowHeight = row => {
+    let lines = 1;
+    for (let c = 0; c < row.length; c++) {
+      if (hidden.has(c)) continue;
+      const capacity = Math.max(1, widths[c] - 1);
+      const wrapped = str(row[c]).split(/\r\n|\r|\n/).reduce((sum, line) => {
+        let units = 0;
+        for (const ch of line) units += ch === '\t' ? 4 : ch.codePointAt(0) > 255 ? 2 : 1;
+        return sum + Math.max(1, Math.ceil(units / capacity));
+      }, 0);
+      lines = Math.max(lines, wrapped);
+    }
+    return Math.min(409.5, Math.max(16.5, lines * 16.5));
+  };
+  const rows = sheet.rows.map((row, r) => '<row r="' + (r + 1) + '"' + (layout.fitRows ? ' ht="' + (r === 0 && layout.headerHeight ? layout.headerHeight : rowHeight(row)) + '" customHeight="1"' : '') + '>' + row.map((value, c) => {
+    const address = col(c) + (r + 1), style = sheet.header && r === 0 ? 1 : (layout.noWrapColumns || []).includes(c) ? 2 : 0;
     if (typeof value === 'number') return '<c r="' + address + '" s="' + style + '"><v>' + value + '</v></c>';
     if (typeof value === 'boolean') return '<c r="' + address + '" s="' + style + '" t="b"><v>' + (value ? 1 : 0) + '</v></c>';
     return '<c r="' + address + '" s="' + style + '" t="inlineStr"><is><t xml:space="preserve">' + xml(value) + '</t></is></c>';
   }).join('') + '</row>').join('');
-  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:' + last + '"/><sheetViews><sheetView workbookViewId="0">' + (sheet.header ? '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>' : '') + '</sheetView></sheetViews><sheetFormatPr defaultRowHeight="30"/><cols>' + columns + '</cols><sheetData>' + rows + '</sheetData>' + (sheet.header && sheet.rows.length ? '<autoFilter ref="A1:' + last + '"/>' : '') + '<pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/></worksheet>';
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:' + last + '"/><sheetViews><sheetView workbookViewId="0"' + (layout.active ? ' tabSelected="1"' : '') + '>' + (sheet.header ? '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>' : '') + '</sheetView></sheetViews><sheetFormatPr' + (layout.exactWidths ? ' defaultColWidth="9"' : '') + ' defaultRowHeight="' + (layout.defaultRowHeight || 30) + '"/><cols>' + columns + '</cols><sheetData>' + rows + '</sheetData>' + (sheet.header && sheet.rows.length ? '<autoFilter ref="A1:' + last + '"/>' : '') + '<pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/></worksheet>';
 }
 const crcTable = (() => { const table = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; table[n] = c >>> 0; } return table; })();
 function crc32(bytes) { let crc = 0xFFFFFFFF; for (const value of bytes) crc = crcTable[(crc ^ value) & 0xFF] ^ (crc >>> 8); return (crc ^ 0xFFFFFFFF) >>> 0; }
@@ -820,13 +842,15 @@ function zip(files, options = {}) {
 }
 function workbookFiles(input) {
   const sheets = normalizeSheets(input);
+  const active = sheets.findIndex(sheet => sheet.layout && sheet.layout.active);
+  const noWrap = sheets.some(sheet => sheet.layout && (sheet.layout.noWrapColumns || []).length);
   const declarations = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   const files = [
     ['[Content_Types].xml', declarations + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' + sheets.map((_, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') + '</Types>'],
     ['_rels/.rels', declarations + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
-    ['xl/workbook.xml', declarations + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>' + sheets.map((sheet, i) => '<sheet name="' + xml(sheet.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join('') + '</sheets><calcPr calcId="0"/></workbook>'],
+    ['xl/workbook.xml', declarations + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView' + (active >= 0 ? ' activeTab="' + active + '"' : '') + '/></bookViews><sheets>' + sheets.map((sheet, i) => '<sheet name="' + xml(sheet.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join('') + '</sheets><calcPr calcId="0"/></workbook>'],
     ['xl/_rels/workbook.xml.rels', declarations + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + sheets.map((_, i) => '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('') + '<Relationship Id="rId' + (sheets.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
-    ['xl/styles.xml', declarations + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="微软雅黑"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="微软雅黑"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1765B8"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
+    ['xl/styles.xml', declarations + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="微软雅黑"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="微软雅黑"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1765B8"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="' + (noWrap ? 3 : 2) + '"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>' + (noWrap ? '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top"/></xf>' : '') + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
   ];
   sheets.forEach((sheet, i) => files.push(['xl/worksheets/sheet' + (i + 1) + '.xml', sheetXml(sheet)]));
   return files;
@@ -920,7 +944,8 @@ function analysisSheets(pkg, options = {}) {
     // 规范视图／补证已确认的空备注也有效，不能回填旧源备注；旧分析包继续按源字段兼容。
     const manualRemark = first(obj(view.hu).remark, obj(c.evidence).manualRemark, t.remark, t.manualRemark, human.remark);
     const quoteText = q.map(value => typeof value === 'object' ? first(value.x, value.text, value.content, str(value)) : str(value)).join('\n');
-    rows.push([id, c.seq, rid, uid, products[c.product || period.product] || c.product || period.product, period.name, bb ? kinds[c.kind || t.kind] || c.kind || t.kind : c.same ? '一致' : '差异', first(view.team, t.team), first(t.handler, human.handler, view.h), first(t.amount, t.rechargeAmount, view.amt), first(t.queue, view.q), first(t.reportTime, view.rt), first(t.handleTime, view.ht), first(ai.detect_at, t.aiDetectTime, view.dt), first(t.channel, t.reportChannel, view.ch), first(t.type, t.reportType, view.ty), first(t.content, t.reportedContent, t.manualContent, view.x), first(t.nickname, view.nick), first(t.currentNick, view.currentNick), aiAct, first(t.aiAction, view.aiRaw), first(ai.severity, obj(view.ai).grade, obj(t.aiSummary).severity), first(ai.suggestion_verdict, ai.suggestion_conclusion, ai.conclusion, ai.verdict, t.aiSuggestionVerdict, t.aiVerdict, obj(view.ai).verdict), first(ai.reason, ai.reasoning, obj(t.aiSummary).reason, obj(view.ai).reason), joined(first(ai.hit_rules, t.aiHitRulesCsv, obj(t.aiSummary).hit_rules, obj(view.ai).rules)), first(ai.suggestion_desc, ai.ruleTxt, obj(view.ai).ruleTxt), first(ai.violation_type, obj(t.aiSummary).violation_type, obj(view.ai).type), quoteText, huAct, first(t.humanAction, t.manualAction, view.huRaw), execution, first(obj(t.executionEvidenceSource).backendError, obj(view.hu).executionError), manualRemark, first(t.relation, view.dir), c.evidenceStatus, first(t.aiDetailStatus, obj(view.evidenceState).ai), first(t.chatStatus, chat.status, obj(view.evidenceState).chat), first(t.executionEvidenceStatus, t.manualHandleDescStatus, obj(view.evidenceState).execution), a.who || '', status, label.cat || '', v.should, v.k, v.a, adjustment(label, v.k), adjustment(label, v.a, !bb), joined(label.k), joined(label.a), joined(label.reasons), label.notes || '', label.by || '', label.at || '', label.how || '', !!label.derived]);
+    const team = first(view.team, t.team), teamName = teamDisplayName(first(view.teamName, obj(options.teamNames)[team], obj(pkg.teamNames)[team], team));
+    rows.push([id, c.seq, rid, uid, products[c.product || period.product] || c.product || period.product, period.name, bb ? kinds[c.kind || t.kind] || c.kind || t.kind : c.same ? '一致' : '差异', teamName, first(t.handler, human.handler, view.h), first(t.amount, t.rechargeAmount, view.amt), first(t.queue, view.q), first(t.reportTime, view.rt), first(t.handleTime, view.ht), first(ai.detect_at, t.aiDetectTime, view.dt), first(t.channel, t.reportChannel, view.ch), first(t.type, t.reportType, view.ty), first(t.content, t.reportedContent, t.manualContent, view.x), first(t.nickname, view.nick), first(t.currentNick, view.currentNick), aiAct, first(t.aiAction, view.aiRaw), first(ai.severity, obj(view.ai).grade, obj(t.aiSummary).severity), first(ai.suggestion_verdict, ai.suggestion_conclusion, ai.conclusion, ai.verdict, t.aiSuggestionVerdict, t.aiVerdict, obj(view.ai).verdict), first(ai.reason, ai.reasoning, obj(t.aiSummary).reason, obj(view.ai).reason), joined(first(ai.hit_rules, t.aiHitRulesCsv, obj(t.aiSummary).hit_rules, obj(view.ai).rules)), first(ai.suggestion_desc, ai.ruleTxt, obj(view.ai).ruleTxt), first(ai.violation_type, obj(t.aiSummary).violation_type, obj(view.ai).type), quoteText, huAct, first(t.humanAction, t.manualAction, view.huRaw), execution, first(obj(t.executionEvidenceSource).backendError, obj(view.hu).executionError), manualRemark, first(t.relation, view.dir), c.evidenceStatus, first(t.aiDetailStatus, obj(view.evidenceState).ai), first(t.chatStatus, chat.status, obj(view.evidenceState).chat), first(t.executionEvidenceStatus, t.manualHandleDescStatus, obj(view.evidenceState).execution), a.who || '', status, label.cat || '', v.should, v.k, v.a, adjustment(label, v.k), adjustment(label, v.a, !bb), joined(label.k), joined(label.a), joined(label.reasons), label.notes || '', label.by || '', label.at || '', label.how || '', !!label.derived]);
     labels.push([id, rid, uid, status, label.cat || '', label.should || '', v.should, v.k, v.a, adjustment(label, v.k), adjustment(label, v.a, !bb), joined(label.k), joined(label.a), joined(label.reasons), label.notes || '', label.by || '', label.at || '', label.how || '', !!label.derived, first(label.rev), first(label.ts)]);
     assigns.push([id, rid, uid, a.who || '', a.by || '', a.at || '', first(a.rev), first(a.ts)]);
     for (const item of obj(pkg.audit)[id] || []) audit.push([id, rid, uid, first(item.id), first(item.at), first(item.by), first(item.text), first(item.rev), str(item)]);
@@ -955,7 +980,23 @@ function analysisSheets(pkg, options = {}) {
     { name: '完整原始数据', headers: ['格式', '分片序号', '分片总数', 'JSON片段（按序号拼接）'], rows: original.map((part, i) => [pkg.format, i + 1, original.length, part]), widths: [25, 12, 12, 100] },
   ];
 }
-const api = Object.freeze({ MIME, buildWorkbook, buildWorkbookAsync, analysisSheets, buildAnalysisWorkbook: (pkg, options) => buildWorkbook(analysisSheets(pkg, options), options), buildAnalysisWorkbookAsync: (pkg, options) => buildWorkbookAsync(analysisSheets(pkg, options), options), downloadBytes, downloadWorkbook: (name, sheets) => downloadBytes(name, buildWorkbook(sheets)), downloadWorkbookAsync: async (name, sheets, options) => downloadBytes(name, await buildWorkbookAsync(sheets, options)), downloadAnalysisWorkbook: (name, pkg, options) => downloadBytes(name, buildWorkbook(analysisSheets(pkg, options), options)), downloadAnalysisWorkbookAsync: async (name, pkg, options) => downloadBytes(name, await buildWorkbookAsync(analysisSheets(pkg, options), options)) });
+// 个人偏好版沿用同一份实时分析数据；只改变附件指定的展示列、列序及布局。
+const PERSONAL_DETAIL_HEADERS = ['样本编号','序号','举报ID','期次','产品','样本类型','团队','处理客服','客服判定','UID','举报时被举报者充值（元）','充值分档','渠道','举报时昵称','当前昵称','被举报内容','客服引用与备注','客服原始处理结果','实际处罚结果','应处理为','客服问题','原因分类','补充说明','差异方向','AI建议动作','AI原始建议','AI严重等级（原值）','AI结论','AI命中规则','AI处理规则说明','AI理由','AI违规类型','AI引用证据','客服实际动作','AI判定','标注分类','执行异常','取证总状态','AI取证状态','聊天取证状态','处罚取证状态','AI问题','分配给','标注状态','标注人','举报时间','AI检测时间','客服处理时间','标注时间','标注方式','按备注整理'];
+const PERSONAL_DETAIL_WIDTHS = [20,20,20,12.4444444444444,7.22222222222222,7.22222222222222,5.55555555555556,7.22222222222222,8.88888888888889,9.55555555555556,13.8888888888889,32,7.22222222222222,8.88888888888889,7.22222222222222,17,32,13.8888888888889,14.8888888888889,7.22222222222222,13.8888888888889,14.3333333333333,15.2222222222222,20.5555555555556,9,32,32,32,9,32,32,32,32,32,8.88888888888889,7.22222222222222,32,32,32,32,32,12.2222222222222,9.88888888888889,32,32,17.2222222222222,17.2222222222222,17.2222222222222,17.2222222222222,32,32];
+const PERSONAL_HIDDEN_COLUMNS = [0,1,2,5,11,25,26,27,31,33,36,37,38,39,40,43,44,49,50];
+function personalPreferenceSheets(pkg, options = {}) {
+  return analysisSheets(pkg, options).map(sheet => {
+    const detail = sheet.name === '样本明细';
+    const headers = detail ? PERSONAL_DETAIL_HEADERS.slice() : sheet.name === '标注结果' ? sheet.headers.filter(header => !['客服需调整','AI需调整'].includes(header)) : sheet.headers.slice();
+    const indices = headers.map(header => {
+      const index = sheet.headers.indexOf(header);
+      if (index < 0) throw new Error('个人偏好版缺少字段「' + header + '」，请更新页面后重试');
+      return index;
+    });
+    return { ...sheet, headers, rows: sheet.rows.map(row => indices.map(index => row[index])), widths: detail ? PERSONAL_DETAIL_WIDTHS.slice() : sheet.widths ? sheet.widths.slice() : headers.map((_, i) => i < 4 ? 20 : 32), layout: { exactWidths: true, fitRows: true, defaultRowHeight: 16.5, headerHeight: detail ? 30 : null, hiddenColumns: detail ? PERSONAL_HIDDEN_COLUMNS.slice() : [], noWrapColumns: detail ? [10] : [], active: detail } };
+  });
+}
+const api = Object.freeze({ MIME, teamDisplayName, teamDisplayNames, teamScopeDisplayName, buildWorkbook, buildWorkbookAsync, analysisSheets, personalPreferenceSheets, buildPersonalPreferenceWorkbook: (pkg, options) => buildWorkbook(personalPreferenceSheets(pkg, options), options), buildPersonalPreferenceWorkbookAsync: (pkg, options) => buildWorkbookAsync(personalPreferenceSheets(pkg, options), options), buildAnalysisWorkbook: (pkg, options) => buildWorkbook(analysisSheets(pkg, options), options), buildAnalysisWorkbookAsync: (pkg, options) => buildWorkbookAsync(analysisSheets(pkg, options), options), downloadBytes, downloadWorkbook: (name, sheets) => downloadBytes(name, buildWorkbook(sheets)), downloadWorkbookAsync: async (name, sheets, options) => downloadBytes(name, await buildWorkbookAsync(sheets, options)), downloadAnalysisWorkbook: (name, pkg, options) => downloadBytes(name, buildWorkbook(analysisSheets(pkg, options), options)), downloadAnalysisWorkbookAsync: async (name, pkg, options) => downloadBytes(name, await buildWorkbookAsync(analysisSheets(pkg, options), options)) });
 root.RQExcel = api;
 if (typeof globalThis !== 'undefined') globalThis.RQExcel = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -1175,7 +1216,8 @@ const isLead=()=>!!ME.admin;
 const canExport=()=>isLead()||ME.canExport===true;
 /* 分给别人的单：同事只能看、不能存（只有分到的人和负责人能改），免得两个人标同一条 */
 const lockedBy=c=>{const w=S.assign[c.id]||'';return !isLead()&&w&&w!==S.me?w:'';};
-const tn=t=>S.teamName[t]||t;
+const displayTeamName=window.RQExcel.teamDisplayName,displayTeamScope=window.RQExcel.teamScopeDisplayName;
+const tn=t=>displayTeamName(S.teamName[t]||t);
 // 新批次按当前名册；已经抽过的批次按抽样时记录的名单，改名、挪人不重写历史范围。
 const sampleTeams=g=>{const v=(DATA.samplingTeams||{})[g];return [...new Set((Array.isArray(v)?v:[v]).filter(k=>typeof k==='string'&&k))];};
 const sampleTeam=g=>sampleTeams(g)[0]||'';
@@ -1183,7 +1225,7 @@ const sampleMembers=(g,roster=ROSTER)=>[...new Set(sampleTeams(g).flatMap(k=>(ro
 const scopedProducts=()=>Object.keys(PNAME).filter(sampleTeam);
 const teamScope=g=>sampleTeam(g)?sampleTeams(g).map(tn).join(' + ')+' · '+sampleMembers(g).length+' 人':'全部处理人';
 const teamSource=g=>['抽检范围','设置与口径 → 团队名册',sampleTeam(g)?'只抽所列团队成员处理的举报，保存名册后下次抽样生效':'不限制处理团队',[tag(teamScope(g),sampleTeams(g).some(k=>!(ROSTER[k]||[]).length)?'warn':'normal')]];
-const batchScope=b=>b.sampling&&Array.isArray(b.sampling.roster)&&b.sampling.team?b.sampling:null;
+const batchScope=b=>b.sampling&&Array.isArray(b.sampling.roster)&&b.sampling.team?{...b.sampling,team:displayTeamScope(b.sampling.team)}:null;
 function status(c){const l=S.labels[c.id];if(!l)return 'todo';return l.cat==='待定'?'undecided':'done';}
 const ST={todo:['未标',''],undecided:['待定','warn'],done:['已标','normal']};
 const stTag=c=>tag(ST[status(c)][0],ST[status(c)][1]);
@@ -1262,6 +1304,7 @@ function renderHero(){
   renderWeeklyGuide();
   $('privacy').textContent='内部数据：玩家号码、聊天原文和处理结果只在质检里用，别外传。';
   const ae=$('analysisExportBtn');if(ae){ae.hidden=!canExport();ae.disabled=!b.periodId||!!S.exportBusy;ae.title='导出当前产品、当前期次的全部样本、证据和标注';}
+  const pe=$('personalExportBtn');if(pe){pe.hidden=!canExport();pe.disabled=!b.periodId||!!S.exportBusy;pe.title='按个人偏好的字段顺序、列宽和隐藏列导出当前整批';}
   $('exportBtn').hidden=!canExport();
   renderSharedScope();
 }
@@ -1767,7 +1810,7 @@ function applyRoster(r,names){Object.keys(ROSTER).forEach(k=>{delete ROSTER[k];}
   Object.keys(TEAM_OF).forEach(k=>{delete TEAM_OF[k];});Object.keys(ROSTER).forEach(t=>ROSTER[t].forEach(m=>{TEAM_OF[m.h]=t;}));
   TEAMS.length=0;Object.keys(ROSTER).filter(t=>t!=='其他').forEach(t=>TEAMS.push(t));TEAMS.push('其他');
   if(names)Object.keys(names).forEach(k=>{if(k in ROSTER)S.teamName[k]=names[k];});
-  DATA.cases.forEach(c=>{c.team=TEAM_OF[c.h]||'其他';});
+  DATA.cases.forEach(c=>{c.team=TEAM_OF[c.h]||'其他';c.teamName=tn(c.team);});
   for(const g of scopedProducts()){
     const v=(DATA.vol||{})[g],b=v&&DATA.batches.find(x=>x.key===v.key);
     if(b)v.n=fullStats(b,sampleMembers(g)).n;
@@ -2451,13 +2494,13 @@ function locate(c,e,kind){
 function csvCell(v){v=v==null?'':String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
 function downloadBytes(name,bytes){const blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});const a=h('a',{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);}
 function download(name,head,rows){if(!canExport())return;downloadBytes(name.replace(/\.csv$/i,'.xlsx'),window.RQExcel.buildWorkbook([{name:'明细',headers:head,rows}]));}
-async function exportAnalysis(){
+async function exportAnalysis(mode){
   if(!canExport()||!B().periodId||S.exportBusy)return;
   if(unsavedWork()){S.bulkMsg='有尚未保存的修改，请先保存或放弃修改后再导出';renderRecords();return;}
-  const b=B(),name='举报质检_'+PNAME[prod()]+'_'+b.name+'_整批分析.xlsx';
-  if(!CLOUD){const a=h('a',{href:'/api/periods/'+b.periodId+'/analysis.xlsx',download:name});document.body.append(a);a.click();setTimeout(()=>a.remove(),1000);return;}
+  const personal=mode==='personal',b=B(),name=(personal?'个人偏好版-':'')+'举报质检_'+PNAME[prod()]+'_'+b.name+'_整批分析.xlsx';
+  if(!CLOUD){const a=h('a',{href:'/api/periods/'+b.periodId+'/analysis.xlsx'+(personal?'?layout=personal':''),download:name});document.body.append(a);a.click();setTimeout(()=>a.remove(),1000);return;}
   S.exportBusy=true;S.bulkMsg='正在获取最新已保存标注并生成 Excel…';renderHero();renderRecords();
-  try{const pkg=await BACKEND.analysis(b.periodId);if(unsavedWork())throw new Error('有尚未保存的修改，请先保存或放弃修改后再导出');const bytes=await window.RQExcel.buildAnalysisWorkbookAsync(pkg,{caseViews:pkg.caseViews||DATA.cases});if(unsavedWork())throw new Error('有尚未保存的修改，请先保存或放弃修改后再导出');downloadBytes(name,bytes);S.bulkMsg='Excel 已生成，包含该期全部样本、证据、标注与修改记录';}
+  try{const pkg=await BACKEND.analysis(b.periodId);if(unsavedWork())throw new Error('有尚未保存的修改，请先保存或放弃修改后再导出');const builder=personal?window.RQExcel.buildPersonalPreferenceWorkbookAsync:window.RQExcel.buildAnalysisWorkbookAsync;const bytes=await builder(pkg,{caseViews:pkg.caseViews||DATA.cases});if(unsavedWork())throw new Error('有尚未保存的修改，请先保存或放弃修改后再导出');downloadBytes(name,bytes);S.bulkMsg=(personal?'个人偏好版 Excel':'Excel')+' 已生成，包含该期全部样本、证据、标注与修改记录';}
   catch(e){S.bulkMsg='导出失败：'+((e&&e.message)||'请稍后重试');}
   finally{S.exportBusy=false;renderHero();renderRecords();}
 }
@@ -2509,7 +2552,8 @@ $('prev').addEventListener('click',()=>{S.page--;renderRecords();});
 $('next').addEventListener('click',()=>{S.page++;renderRecords();});
 $('jumpBtn').addEventListener('click',()=>{S.page=+$('jump').value||1;renderRecords();});
 $('exportBtn').addEventListener('click',exportCsv);
-$('analysisExportBtn').addEventListener('click',exportAnalysis);
+$('analysisExportBtn').addEventListener('click',()=>exportAnalysis());
+$('personalExportBtn').addEventListener('click',()=>exportAnalysis('personal'));
 $('startBtn').addEventListener('click',()=>{const c=nextTodo(null);if(c)openDetail(c.id);else{$('filterStatus').textContent='当前筛选下没有未标的样本';}});
 $('scSave').addEventListener('click',()=>{const go=S.pendingGo;S.pendingGo=null;$('sampConfirm').close();if(S.pendingKind==='roster'){if(rosterSave()===false)return;}else sampSave();if(go)go();});
 $('scDrop').addEventListener('click',()=>{const go=S.pendingGo;S.pendingGo=null;$('sampConfirm').close();if(S.pendingKind==='roster'){rdReset();renderAdmin();}else{S.sampDraft=null;renderSamp();}if(go)go();});
@@ -2550,7 +2594,7 @@ renderAll();syncBadge();
 
 </script>
 <script>
-/* 云上页面 0.3.23 */
+/* 云上页面 0.3.24 */
 // 云上页面的启动：从链接 # 后面拿钥匙 → 统一登录 → 读腾讯云存储里的 index.bin / data.bin（浏览器里解密、解压）→ 叠上同事在云上的改动
 // → 交给同一份 Demo 页面（page.js）。页面上的保存写成加密条目放回云上；每 20 秒列一次目录拉同事的改动。
 // 负责人电脑开着时会把云上的改动收进库；电脑关着也不影响这里看、标。
